@@ -1240,21 +1240,79 @@ function SettingsModal({
   );
 }
 
+// Helper to compress and resize image to square avatar for fast loading and low storage footprint
+function compressAvatarImage(file: File, maxDim = 256, quality = 0.85): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const width = img.width;
+        const height = img.height;
+
+        // Crop to square centered
+        const minDim = Math.min(width, height);
+        const startX = (width - minDim) / 2;
+        const startY = (height - minDim) / 2;
+
+        const targetDim = Math.min(minDim, maxDim);
+        canvas.width = targetDim;
+        canvas.height = targetDim;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(e.target?.result as string);
+          return;
+        }
+
+        ctx.drawImage(
+          img,
+          startX,
+          startY,
+          minDim,
+          minDim,
+          0,
+          0,
+          targetDim,
+          targetDim
+        );
+
+        // Export as compressed image
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl);
+      };
+      img.src = e.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 // ── Avatar picker modal ───────────────────────────────────────────────────────
 function AvatarPickerModal({ profile, onSave, onClose }: { profile: PartnerProfile; onSave: (p: PartnerProfile) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<PartnerProfile>({ ...profile });
   const [tab, setTab] = useState<AvatarType>(profile.avatarType);
   const [emojiCat, setEmojiCat] = useState<keyof typeof EMOJI_CATEGORIES>('Reactions');
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = (patch: Partial<PartnerProfile>) => setDraft((d) => ({ ...d, ...patch }));
 
-  const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { set({ photo: ev.target?.result as string, avatarType: 'photo' }); setTab('photo'); };
-    reader.readAsDataURL(file);
+    try {
+      setIsProcessingPhoto(true);
+      const compressedPhoto = await compressAvatarImage(file, 256, 0.85);
+      set({ photo: compressedPhoto, avatarType: 'photo' });
+      setTab('photo');
+    } catch (err) {
+      console.error('Error compressing uploaded avatar image:', err);
+    } finally {
+      setIsProcessingPhoto(false);
+    }
   };
 
   return (
@@ -1282,10 +1340,25 @@ function AvatarPickerModal({ profile, onSave, onClose }: { profile: PartnerProfi
           </div>
           {tab === 'photo' && (
             <div className="space-y-3">
-              <button onClick={() => fileRef.current?.click()} className="w-full py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center gap-2 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
-                <Camera className="w-8 h-8" /><span className="text-sm font-medium">Upload photo</span><span className="text-xs text-gray-400">JPG or PNG</span>
+              <button
+                disabled={isProcessingPhoto}
+                onClick={() => fileRef.current?.click()}
+                className="w-full py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center gap-2 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isProcessingPhoto ? (
+                  <>
+                    <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+                    <span className="text-sm font-medium">Processing & Compressing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Camera className="w-8 h-8" />
+                    <span className="text-sm font-medium">Upload photo</span>
+                    <span className="text-xs text-gray-400">JPG or PNG (auto-optimized)</span>
+                  </>
+                )}
               </button>
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={handlePhoto} />
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhoto} />
               {draft.photo && <div className="flex items-center gap-3"><img src={draft.photo} alt="preview" className="w-12 h-12 rounded-full object-cover" /><button onClick={() => set({ photo: undefined })} className="text-xs text-red-500 hover:text-red-700">Remove photo</button></div>}
             </div>
           )}
@@ -1456,11 +1529,15 @@ export default function App() {
       .eq('user_id', userProfile.id)
       .eq('data_key', 'tenant_profile')
       .maybeSingle()
-      .then(({ data }) => {
-        if (data && data.data_value) {
+      .then(({ data, error }) => {
+        if (!error && data && data.data_value) {
           const dbProfile = data.data_value as PartnerProfile;
           setTenantProfile(dbProfile);
-          localStorage.setItem(storageKey, JSON.stringify(dbProfile));
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(dbProfile));
+          } catch (e) {
+            console.warn('[App] LocalStorage quota error when saving tenant profile:', e);
+          }
         }
       });
   }, [userProfile?.id, userProfile?.isMainAdmin]);
@@ -1482,7 +1559,11 @@ export default function App() {
   const handleSaveTenantProfile = useCallback((p: PartnerProfile) => {
     if (!userProfile) return;
     setTenantProfile(p);
-    localStorage.setItem(`tmd_profile_${userProfile.id}`, JSON.stringify(p));
+    try {
+      localStorage.setItem(`tmd_profile_${userProfile.id}`, JSON.stringify(p));
+    } catch (e) {
+      console.warn('[App] LocalStorage quota error when saving tenant profile:', e);
+    }
 
     // If main admin, also save to config.partner1
     if (userProfile.isMainAdmin) {
@@ -1498,6 +1579,8 @@ export default function App() {
         data_key: 'tenant_profile',
         data_value: p,
         updated_at: new Date().toISOString(),
+      }, {
+        onConflict: 'user_id,data_key'
       })
       .then(({ error }) => {
         if (error) console.warn('[App] Error saving tenant_profile to Supabase:', error);
@@ -1573,7 +1656,7 @@ export default function App() {
 
   const sharedProps = {
     activePerson,
-    partner1Name: partner1.name,
+    partner1Name: activeUserProfile.name || partner1.name,
     partner2Name: '',
     accessToken,
     lang,
