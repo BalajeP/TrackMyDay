@@ -35,6 +35,10 @@ import {
   BookOpen,
   HelpCircle,
   Shield,
+  Menu,
+  LayoutGrid,
+  Compass,
+  ChevronRight,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import DailyActivities from './components/DailyActivities';
@@ -1425,6 +1429,241 @@ function UserAvatarBadge({ profile }: { profile: PartnerProfile }) {
   );
 }
 
+// ── Left Hand Page Navigation Drawer with Circular Page Icons ────────────────
+interface PageNavItem {
+  id: Tab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  desc: string;
+  color: string;
+  bgClass: string;
+  activeBg: string;
+}
+
+function PageNavDrawer({
+  isOpen,
+  onClose,
+  tabs,
+  activeTab,
+  onSelectTab,
+  onOpenSettings,
+  onOpenUserGuide,
+  userProfile,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  tabs: PageNavItem[];
+  activeTab: Tab;
+  onSelectTab: (t: Tab) => void;
+  onOpenSettings: () => void;
+  onOpenUserGuide: () => void;
+  userProfile: AppUserProfile | null;
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[60] overflow-hidden">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300"
+        onClick={onClose}
+      />
+
+      {/* Slide-out Left Drawer Panel */}
+      <div className="fixed inset-y-0 left-0 max-w-full flex">
+        <div className="w-[86vw] max-w-sm sm:w-96 bg-white dark:bg-gray-850 shadow-2xl border-r border-gray-200 dark:border-gray-700 flex flex-col h-full animate-in slide-in-from-left duration-250 ease-out z-10">
+          {/* Drawer Header */}
+          <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gradient-to-r from-indigo-50/80 via-purple-50/40 to-transparent dark:from-gray-800 dark:via-gray-800/80 dark:to-gray-850">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                <Compass className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+                  <span>Page Navigation</span>
+                  <span className="text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
+                    {tabs.length} Pages
+                  </span>
+                </h2>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Select any page to jump directly
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-750 rounded-xl transition-colors cursor-pointer"
+              title="Close Navigation"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Drawer Body */}
+          <div className="flex-1 overflow-y-auto touch-scroll p-4 space-y-5">
+            {/* 1. All Pages in Circles with Icons Section */}
+            <div>
+              <div className="flex items-center justify-between mb-2.5 px-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                  <LayoutGrid className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  All Pages In Circle
+                </span>
+                <span className="text-xxs text-gray-400 dark:text-gray-500 font-medium">
+                  Tap to view page
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2.5 p-3 bg-gray-50 dark:bg-gray-900/60 rounded-2xl border border-gray-100 dark:border-gray-800">
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => {
+                        onSelectTab(tab.id);
+                        onClose();
+                      }}
+                      className="flex flex-col items-center gap-1 group cursor-pointer transition-transform active:scale-95"
+                      title={tab.label}
+                    >
+                      <div
+                        className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${
+                          isActive
+                            ? `${tab.activeBg} ring-3 ring-indigo-400/60 dark:ring-indigo-500/60 shadow-md scale-105`
+                            : `${tab.bgClass} border hover:scale-110 shadow-2xs`
+                        }`}
+                      >
+                        <Icon className="w-5 h-5 stroke-[2.2]" />
+                      </div>
+                      <span
+                        className={`text-[11px] font-semibold text-center truncate w-full ${
+                          isActive
+                            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
+                            : 'text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                        }`}
+                      >
+                        {tab.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Left Hand Navigation List Section */}
+            <div>
+              <div className="flex items-center justify-between mb-2 px-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                  <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  Left Hand Navigation List
+                </span>
+                <span className="text-xxs text-gray-400 dark:text-gray-500">
+                  Detailed view
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => {
+                        onSelectTab(tab.id);
+                        onClose();
+                      }}
+                      className={`w-full flex items-center justify-between p-2.5 rounded-xl transition-all cursor-pointer text-left border group ${
+                        isActive
+                          ? 'bg-indigo-50/90 dark:bg-indigo-950/70 border-indigo-200 dark:border-indigo-800 shadow-xs'
+                          : 'bg-white dark:bg-gray-800/80 border-gray-100 dark:border-gray-750 hover:bg-gray-50 dark:hover:bg-gray-750 hover:border-gray-200 dark:hover:border-gray-700 shadow-2xs'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${
+                            isActive
+                              ? `${tab.activeBg} shadow-xs ring-2 ring-indigo-400/40`
+                              : `${tab.bgClass}`
+                          }`}
+                        >
+                          <Icon className="w-4.5 h-4.5 stroke-[2.2]" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-sm font-semibold truncate ${
+                                isActive
+                                  ? 'text-indigo-600 dark:text-indigo-300 font-bold'
+                                  : 'text-gray-900 dark:text-gray-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                              }`}
+                            >
+                              {tab.label}
+                            </span>
+                            {isActive && (
+                              <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold shadow-2xs">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                            {tab.desc}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className={`w-4 h-4 shrink-0 transition-transform ${
+                          isActive
+                            ? 'text-indigo-600 dark:text-indigo-400 translate-x-0.5'
+                            : 'text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="p-3.5 border-t border-gray-100 dark:border-gray-750 bg-gray-50/70 dark:bg-gray-900/60 flex items-center justify-between gap-2">
+            <button
+              onClick={() => {
+                onClose();
+                onOpenUserGuide();
+              }}
+              className="flex-1 py-2 px-3 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
+              <span>User Guide</span>
+            </button>
+            <button
+              onClick={() => {
+                onClose();
+                onOpenSettings();
+              }}
+              className="flex-1 py-2 px-3 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            >
+              <Settings className="w-3.5 h-3.5 text-gray-500" />
+              <span>Settings</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const {
@@ -1451,6 +1690,7 @@ export default function App() {
   const [editingPartner, setEditingPartner] = useState<'partner1' | 'partner2' | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserGuideModal, setShowUserGuideModal] = useState(false);
+  const [showNavDrawer, setShowNavDrawer] = useState(false);
 
   // Theme State ('light' | 'dark')
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -1635,15 +1875,71 @@ export default function App() {
     setTimeout(saveTracking, 0);
   };
 
-  const allTabs = [
-    { id: 'activities' as Tab, label: t('activities', lang), icon: Activity },
-    { id: 'meals' as Tab, label: t('meals', lang), icon: Utensils },
-    { id: 'expenses' as Tab, label: t('expenses', lang), icon: IndianRupee },
-    { id: 'tracking' as Tab, label: t('tracking', lang), icon: ListChecks },
-    { id: 'workout' as Tab, label: t('workout', lang), icon: Dumbbell },
-    { id: 'plans' as Tab, label: t('plans', lang), icon: Target },
-    { id: 'calendar' as Tab, label: t('calendar', lang), icon: Calendar },
-  ];
+  const allTabs: PageNavItem[] = useMemo(() => [
+    {
+      id: 'activities' as Tab,
+      label: t('activities', lang),
+      icon: Activity,
+      desc: lang === 'ta' ? 'தினசரி பழக்கங்கள் & பணிகள்' : lang === 'hi' ? 'दैनिक आदतें और कार्य' : 'Daily habits, routines & tasks',
+      color: 'emerald',
+      bgClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+      activeBg: 'bg-emerald-600 text-white',
+    },
+    {
+      id: 'meals' as Tab,
+      label: t('meals', lang),
+      icon: Utensils,
+      desc: lang === 'ta' ? 'உணவு அட்டவணை & திட்டங்கள்' : lang === 'hi' ? 'भोजन कार्यक्रम और योजना' : 'Breakfast, lunch, snacks & dinner plans',
+      color: 'amber',
+      bgClass: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+      activeBg: 'bg-amber-600 text-white',
+    },
+    {
+      id: 'expenses' as Tab,
+      label: t('expenses', lang),
+      icon: IndianRupee,
+      desc: lang === 'ta' ? 'செலவு கார்டுகள் & பயண செலவுகள்' : lang === 'hi' ? 'व्यय कार्ड और यात्रा खर्च' : 'Expense cards, custom columns & trip splits',
+      color: 'indigo',
+      bgClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800',
+      activeBg: 'bg-indigo-600 text-white',
+    },
+    {
+      id: 'tracking' as Tab,
+      label: t('tracking', lang),
+      icon: ListChecks,
+      desc: lang === 'ta' ? 'நினைவூட்டல்கள் & பராமரிப்பு' : lang === 'hi' ? 'अनुस्मारक और रखरखाव' : 'Reminders, cylinder, service & custom categories',
+      color: 'purple',
+      bgClass: 'bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 border-purple-200 dark:border-purple-800',
+      activeBg: 'bg-purple-600 text-white',
+    },
+    {
+      id: 'workout' as Tab,
+      label: t('workout', lang),
+      icon: Dumbbell,
+      desc: lang === 'ta' ? 'உடற்பயிற்சி & எடை கண்காணிப்பு' : lang === 'hi' ? 'कसरत दिनचर्या और वजन ट्रैकिंग' : 'Exercise schedules & body weight tracking',
+      color: 'rose',
+      bgClass: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border-rose-200 dark:border-rose-800',
+      activeBg: 'bg-rose-600 text-white',
+    },
+    {
+      id: 'plans' as Tab,
+      label: t('plans', lang),
+      icon: Target,
+      desc: lang === 'ta' ? 'குறுகிய & நீண்ட கால இலக்குகள்' : lang === 'hi' ? 'अल्पकालिक और दीर्घकालिक योजनाएं' : 'Short-term & long-term goals and milestones',
+      color: 'blue',
+      bgClass: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+      activeBg: 'bg-blue-600 text-white',
+    },
+    {
+      id: 'calendar' as Tab,
+      label: t('calendar', lang),
+      icon: Calendar,
+      desc: lang === 'ta' ? 'புனித நாட்கள், பண்டிகைகள் & நிகழ்வுகள்' : lang === 'hi' ? 'पवित्र दिन, त्यौहार और कार्यक्रम' : 'Sacred events, festivals & scheduled notifications',
+      color: 'teal',
+      bgClass: 'bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400 border-teal-200 dark:border-teal-800',
+      activeBg: 'bg-teal-600 text-white',
+    },
+  ], [lang]);
 
   // Component access control filtering for sub-users
   const allowedComponents = userProfile?.allowedComponents || ['expenses', 'activities', 'tracking', 'meals', 'workout', 'plans', 'calendar'];
@@ -1698,6 +1994,17 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {/* Page Navigation Icon Button */}
+              <button
+                type="button"
+                onClick={() => setShowNavDrawer(true)}
+                title="Page Navigation (All Pages)"
+                className="p-1.5 sm:p-2 -ml-1 text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400 bg-gray-100 hover:bg-indigo-50 dark:bg-gray-700/70 dark:hover:bg-gray-700 rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-2xs group shrink-0"
+                aria-label="Open page navigation"
+              >
+                <Menu className="w-4 h-4 sm:w-5 sm:h-5 group-hover:scale-105 transition-transform" />
+              </button>
+
               <Users className="w-6 h-6 sm:w-7 sm:h-7 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1767,15 +2074,30 @@ export default function App() {
         </div>
 
         <nav className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 border-t border-gray-100 dark:border-gray-750">
-          <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap text-xs sm:text-sm cursor-pointer ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'}`}>
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />{tab.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-1.5 py-0.5">
+            {/* Quick Page Navigator Button */}
+            <button
+              type="button"
+              onClick={() => setShowNavDrawer(true)}
+              title="All Pages in Circle & Navigation List"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-xl border border-indigo-200 dark:border-indigo-800/80 transition-all shrink-0 cursor-pointer shadow-2xs group"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:rotate-12 transition-transform" />
+              <span className="hidden xs:inline">All Pages</span>
+            </button>
+
+            <div className="h-5 w-px bg-gray-200 dark:bg-gray-700 shrink-0 mx-0.5" />
+
+            <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5 flex-1">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap text-xs sm:text-sm cursor-pointer ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'}`}>
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />{tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </nav>
       </header>
@@ -1900,6 +2222,20 @@ export default function App() {
             setActiveTab(tabId as Tab);
             setShowUserGuideModal(false);
           }}
+        />
+      )}
+
+      {/* Page Navigation Left Hand Drawer with All Pages in Circle & List */}
+      {showNavDrawer && (
+        <PageNavDrawer
+          isOpen={showNavDrawer}
+          onClose={() => setShowNavDrawer(false)}
+          tabs={tabs}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenUserGuide={() => setShowUserGuideModal(true)}
+          userProfile={userProfile}
         />
       )}
       </div>
