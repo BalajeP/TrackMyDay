@@ -831,9 +831,9 @@ export default function CalendarView({
               </div>
 
               {/* Compact Calendar Month Grid */}
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-                  <div key={day} className="text-center font-bold text-[11px] uppercase text-gray-400 dark:text-gray-500 py-0.5">
+                  <div key={day} className="text-center font-bold text-[10px] sm:text-[11px] uppercase text-gray-400 dark:text-gray-500 py-0.5">
                     {day}
                   </div>
                 ))}
@@ -861,7 +861,7 @@ export default function CalendarView({
                           setNotificationDates([dateStr]);
                         }
                       }}
-                      className={`aspect-square p-1.5 border rounded-xl transition-all relative flex flex-col justify-between text-left group overflow-hidden ${
+                      className={`aspect-square p-1 sm:p-1.5 border rounded-xl transition-all relative flex flex-col justify-between text-left group overflow-hidden cursor-pointer ${
                         isSelected
                           ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/90 dark:bg-indigo-950/80 ring-2 ring-indigo-400 shadow-xs'
                           : isToday

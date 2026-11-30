@@ -514,8 +514,55 @@ export default function UserGuideModal({
 
         {/* Main 2-Column Layout */}
         <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
-          {/* Left Sidebar Navigation */}
-          <div className="w-full md:w-72 border-r border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex flex-col flex-shrink-0">
+          {/* Mobile: Horizontal scrollable topic tabs bar */}
+          <div className="md:hidden border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex-shrink-0">
+            {/* Search Box on mobile */}
+            <div className="p-2 border-b border-gray-100 dark:border-gray-800">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search features..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-7 pr-6 py-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Horizontal Topics Bar */}
+            <div className="flex overflow-x-auto gap-1 p-2 no-scrollbar touch-scroll">
+              {filteredSections.map((sec) => {
+                const Icon = sec.icon;
+                const isActive = activeSection.id === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    onClick={() => setActiveSectionId(sec.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-750'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{sec.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Desktop Left Sidebar Navigation */}
+          <div className="hidden md:flex w-72 border-r border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex-col flex-shrink-0">
             {/* Search Box */}
             <div className="p-3 border-b border-gray-100 dark:border-gray-800">
               <div className="relative">

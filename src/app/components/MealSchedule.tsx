@@ -218,7 +218,7 @@ function ColumnListManager({ label, color, options, onAdd, onDelete }: {
                 <span className="text-xs text-gray-700 dark:text-gray-200 flex-1 min-w-0 truncate" title={opt}>{opt}</span>
                 <button
                   onClick={() => onDelete(opt)}
-                  className="flex-shrink-0 ml-2 p-1 text-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded opacity-0 group-hover:opacity-100 transition-all"
+                  className="flex-shrink-0 ml-2 p-1 text-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -350,7 +350,7 @@ function MealDropdown({ value, options, placeholder, onChange, onAddOption, onDe
                       e.stopPropagation();
                       onDeleteOption(opt);
                     }}
-                    className="flex-shrink-0 p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors opacity-0 group-hover:opacity-100"
+                    className="flex-shrink-0 p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
                     title={`Delete ${opt}`}
                   >
                     <Trash2 className="w-3 h-3" />
@@ -570,7 +570,7 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
 
       {/* Table */}
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto touch-scroll">
           <table className="w-full border-collapse">
             <thead>
               <tr>

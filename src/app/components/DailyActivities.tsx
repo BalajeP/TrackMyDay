@@ -222,8 +222,8 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
             No habits yet. Add one below to start tracking.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] border-collapse">
+          <div className="overflow-x-auto touch-scroll">
+            <table className="w-full min-w-[540px] sm:min-w-[600px] border-collapse">
               <thead>
                 <tr className="border-b border-gray-200 dark:border-gray-700">
                   {/* Habit name column header */}
@@ -372,24 +372,24 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
       </div>
 
       {/* Add Habit */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg p-5 border border-gray-200 dark:border-gray-700">
-        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Add New Habit Column</h3>
-        <div className="flex gap-2">
+      <div className="bg-white dark:bg-gray-800 rounded-lg p-4 sm:p-5 border border-gray-200 dark:border-gray-700">
+        <h3 className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2.5">Add New Habit</h3>
+        <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             placeholder="e.g. Exercise 30min, Read 20 pages…"
             value={newHabitName}
             onChange={(e) => setNewHabitName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addHabit()}
-            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            className="flex-1 px-3.5 py-2.5 sm:py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm shadow-2xs"
           />
           <button
             onClick={addHabit}
             disabled={!newHabitName.trim()}
-            className="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2 text-sm"
+            className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add
+            Add Habit
           </button>
         </div>
       </div>

@@ -612,7 +612,7 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
                     setCanDragId(null);
                   }}
                   onClick={(e) => e.stopPropagation()}
-                  className="opacity-0 group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                  className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
                   title="Drag to reorder"
                 >
                   <GripVertical className="w-4 h-4" />
@@ -731,8 +731,8 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
                     <p className="text-sm">No entries yet. Click "Add Entry" to start tracking.</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
+                  <div className="overflow-x-auto touch-scroll">
+                    <table className="w-full min-w-[340px]">
                       <thead>
                         <tr className="border-b border-gray-200 dark:border-gray-700">
 

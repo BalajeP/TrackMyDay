@@ -138,81 +138,81 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg p-6 border border-gray-200">
-          <div className="flex items-center gap-2 mb-2">
-            <IndianRupee className="w-5 h-5 text-indigo-600" />
-            <p className="text-sm text-gray-600">Total Saved</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-gray-800 rounded-xl p-3.5 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+            <IndianRupee className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400" />
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">Total Saved</p>
           </div>
-          <p className="text-3xl font-bold text-indigo-600">₹{totalSavings.toFixed(2)}</p>
-          <p className="text-xs text-gray-500 mt-1">across all goals</p>
+          <p className="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400 truncate">₹{totalSavings.toFixed(2)}</p>
+          <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 mt-0.5">across all goals</p>
         </div>
-        <div className="bg-white rounded-lg p-6 border border-gray-200">
-          <div className="flex items-center gap-2 mb-2">
-            <Target className="w-5 h-5 text-green-600" />
-            <p className="text-sm text-gray-600">Total Target</p>
+        <div className="bg-white dark:bg-gray-800 rounded-xl p-3.5 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+            <Target className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">Total Target</p>
           </div>
-          <p className="text-3xl font-bold text-green-600">₹{totalTarget.toFixed(2)}</p>
-          <p className="text-xs text-gray-500 mt-1">to reach</p>
+          <p className="text-xl sm:text-2xl font-bold text-green-600 dark:text-green-400 truncate">₹{totalTarget.toFixed(2)}</p>
+          <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 mt-0.5">to reach</p>
         </div>
-        <div className="bg-white rounded-lg p-6 border border-gray-200">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-5 h-5 text-orange-600" />
-            <p className="text-sm text-gray-600">Overall Progress</p>
+        <div className="bg-white dark:bg-gray-800 rounded-xl p-3.5 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-orange-600 dark:text-orange-400" />
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">Progress</p>
           </div>
-          <p className="text-3xl font-bold text-orange-600">{overallProgress.toFixed(1)}%</p>
-          <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-orange-600 dark:text-orange-400">{overallProgress.toFixed(1)}%</p>
+          <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 sm:h-2 mt-1.5">
             <div
-              className="bg-orange-500 h-2 rounded-full transition-all"
+              className="bg-orange-500 h-1.5 sm:h-2 rounded-full transition-all"
               style={{ width: `${overallProgress}%` }}
             />
           </div>
         </div>
-        <div className="bg-white rounded-lg p-6 border border-gray-200">
-          <div className="flex items-center gap-2 mb-2">
-            <Check className="w-5 h-5 text-green-600" />
-            <p className="text-sm text-gray-600">Completed</p>
+        <div className="bg-white dark:bg-gray-800 rounded-xl p-3.5 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+            <Check className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">Completed</p>
           </div>
-          <p className="text-3xl font-bold text-green-600">{completedGoals}</p>
-          <p className="text-xs text-gray-500 mt-1">of {filteredGoals.length} goals</p>
+          <p className="text-xl sm:text-2xl font-bold text-green-600 dark:text-green-400">{completedGoals}</p>
+          <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 mt-0.5">of {filteredGoals.length} goals</p>
         </div>
       </div>
 
       {/* Add New Goal */}
-      <div className="bg-white rounded-lg p-6 border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Add New Goal</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-6 border border-gray-200 dark:border-gray-700 shadow-xs">
+        <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">Add New Goal</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
           <input
             type="text"
             placeholder="Goal title"
             value={newGoal}
             onChange={(e) => setNewGoal(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
             type="number"
             placeholder="Target amount"
             value={newTarget}
             onChange={(e) => setNewTarget(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
             type="date"
             value={newDeadline}
             onChange={(e) => setNewDeadline(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
             type="text"
             placeholder="Category"
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <select
             value={newPerson}
             onChange={(e) => setNewPerson(e.target.value as Person)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="partner1">{partner1Name}</option>
             <option value="partner2">{partner2Name}</option>
@@ -220,9 +220,9 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
         </div>
         <button
           onClick={addGoal}
-          className="mt-3 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-2"
+          className="w-full sm:w-auto mt-3 px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold cursor-pointer shadow-xs"
         >
-          <Plus className="w-5 h-5" />
+          <Plus className="w-4 h-4" />
           Add Goal
         </button>
       </div>
@@ -230,7 +230,7 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
       {/* Goals List */}
       <div className="space-y-4">
         {filteredGoals.length === 0 ? (
-          <div className="bg-white rounded-lg p-8 border border-gray-200 text-center text-gray-500">
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-8 border border-gray-200 dark:border-gray-700 text-center text-gray-400 dark:text-gray-500 text-sm">
             No goals set yet. Add one to get started!
           </div>
         ) : (
@@ -242,60 +242,61 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
             return (
               <div
                 key={goal.id}
-                className={`bg-white rounded-lg p-6 border-2 transition-all ${
+                className={`bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-6 border-2 transition-all shadow-xs ${
                   isComplete
-                    ? 'border-green-500 bg-green-50'
-                    : 'border-gray-200 hover:border-indigo-300'
+                    ? 'border-green-500 bg-green-50/50 dark:bg-green-950/20'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-600'
                 }`}
               >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-xl font-bold text-gray-900">{goal.title}</h3>
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                      <h3 className="text-base sm:text-xl font-bold text-gray-900 dark:text-gray-100 truncate">{goal.title}</h3>
                       {isComplete && (
-                        <span className="px-3 py-1 bg-green-500 text-white text-sm rounded-full">
+                        <span className="px-2.5 py-0.5 bg-green-500 text-white text-xs font-semibold rounded-full">
                           Completed!
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-4 mt-2">
-                      <span className="flex items-center gap-1 text-sm text-gray-600">
-                        <Calendar className="w-4 h-4" />
+                    <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2">
+                      <span className="flex items-center gap-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+                        <Calendar className="w-3.5 h-3.5" />
                         {goal.deadline} ({daysRemaining} days)
                       </span>
-                      <span className="text-sm text-gray-600">{goal.category}</span>
-                      <span className="text-sm text-gray-600">{getPersonName(goal.person)}</span>
+                      <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{goal.category}</span>
+                      <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{getPersonName(goal.person)}</span>
                     </div>
                   </div>
                   <button
                     onClick={() => setConfirmDelete({ id: goal.id, title: goal.title })}
-                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    className="p-1.5 sm:p-2 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer shrink-0"
+                    title="Delete goal"
                   >
-                    <Trash2 className="w-5 h-5" />
+                    <Trash2 className="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
                 </div>
 
                 {/* Progress Bar */}
                 <div className="mb-4">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-2xl font-bold text-gray-900">
+                  <div className="flex justify-between items-baseline mb-1.5">
+                    <span className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
                       ₹{goal.currentAmount.toFixed(2)}
                     </span>
-                    <span className="text-lg text-gray-600">
+                    <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
                       / ₹{goal.targetAmount.toFixed(2)}
                     </span>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-4">
+                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 sm:h-3">
                     <div
-                      className={`h-4 rounded-full transition-all ${
+                      className={`h-2.5 sm:h-3 rounded-full transition-all ${
                         isComplete ? 'bg-green-500' : 'bg-indigo-600'
                       }`}
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  <div className="flex justify-between items-center mt-1">
-                    <span className="text-sm text-gray-600">{progress.toFixed(1)}% complete</span>
-                    <span className="text-sm text-gray-600">
+                  <div className="flex justify-between items-center mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <span>{progress.toFixed(1)}% complete</span>
+                    <span>
                       ₹{(goal.targetAmount - goal.currentAmount).toFixed(2)} remaining
                     </span>
                   </div>
@@ -303,7 +304,7 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
 
                 {/* Add Money */}
                 {!isComplete && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="number"
                       placeholder="Add amount"
@@ -311,11 +312,11 @@ export default function SavingsGoals({ activePerson, partner1Name, partner2Name,
                       onChange={(e) =>
                         setAddAmount({ ...addAmount, [goal.id]: e.target.value })
                       }
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 px-3.5 sm:px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <button
                       onClick={() => addToGoal(goal.id)}
-                      className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                      className="w-full sm:w-auto px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-xs sm:text-sm font-semibold flex items-center justify-center cursor-pointer shadow-xs"
                     >
                       Add Savings
                     </button>

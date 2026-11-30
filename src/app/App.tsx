@@ -443,7 +443,7 @@ function SettingsModal({
         <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
           {/* Mobile: Horizontal scrollable tab bar */}
           <div className="lg:hidden border-b border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/50 flex-shrink-0">
-            <div className="flex overflow-x-auto gap-1 p-2 no-scrollbar">
+            <div className="flex overflow-x-auto gap-1 p-2 no-scrollbar touch-scroll">
               {sidebarItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSettingsTab === item.id;
@@ -1369,7 +1369,7 @@ function AvatarPickerModal({ profile, onSave, onClose }: { profile: PartnerProfi
                   <button key={cat} onClick={() => setEmojiCat(cat)} className={`flex-1 py-1.5 text-xs rounded-lg transition-colors ${emojiCat === cat ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200 font-medium' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>{cat}</button>
                 ))}
               </div>
-              <div className="grid grid-cols-6 gap-1 max-h-40 overflow-y-auto">
+              <div className="grid grid-cols-6 gap-1 max-h-40 overflow-y-auto touch-scroll">
                 {EMOJI_CATEGORIES[emojiCat].map((em) => (
                   <button key={em} onClick={() => set({ emoji: em })} className={`text-xl py-1.5 rounded-lg transition-colors ${draft.emoji === em ? 'bg-indigo-100 dark:bg-indigo-900 ring-2 ring-indigo-400' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}`}>{em}</button>
                 ))}
@@ -1411,9 +1411,14 @@ function AvatarPickerModal({ profile, onSave, onClose }: { profile: PartnerProfi
 // ── Display-only User Avatar Badge (Avatar editing is managed in Settings > Account Info) ─────────
 function UserAvatarBadge({ profile }: { profile: PartnerProfile }) {
   return (
-    <div className="flex flex-col items-center gap-1 select-none">
-      <Avatar profile={profile} size="md" />
-      <span className="text-[10px] font-semibold truncate max-w-[70px] text-center text-gray-700 dark:text-gray-300">
+    <div className="flex flex-col items-center gap-0.5 sm:gap-1 select-none flex-shrink-0">
+      <div className="sm:hidden">
+        <Avatar profile={profile} size="sm" />
+      </div>
+      <div className="hidden sm:block">
+        <Avatar profile={profile} size="md" />
+      </div>
+      <span className="text-[9px] sm:text-[10px] font-semibold truncate max-w-[48px] sm:max-w-[70px] text-center text-gray-700 dark:text-gray-300">
         {profile.name}
       </span>
     </div>
@@ -1689,85 +1694,85 @@ export default function App() {
   return (
     <PWAWrapper>
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors">
-      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <Users className="w-7 h-7 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
+      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <Users className="w-6 h-6 sm:w-7 sm:h-7 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 leading-tight">{t('appName', lang)}</h1>
-                  <span className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-2xs">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-gray-100 leading-tight truncate">{t('appName', lang)}</h1>
+                  <span className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-2xs">
                     v{APP_VERSION}
                   </span>
                   {userProfile?.isMainAdmin ? (
-                    <span className="bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+                    <span className="bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shrink-0">
                       Main Admin
                     </span>
                   ) : (
-                    <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-                      {isReadOnly ? <Eye className="w-3 h-3 text-amber-600" /> : <Pencil className="w-3 h-3" />}
-                      {userProfile?.name} ({isReadOnly ? 'View Only' : 'Edit Access'})
+                    <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold flex items-center gap-1 truncate max-w-[120px] sm:max-w-none">
+                      {isReadOnly ? <Eye className="w-3 h-3 text-amber-600 shrink-0" /> : <Pencil className="w-3 h-3 shrink-0" />}
+                      <span className="truncate">{userProfile?.name}</span>
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-400 dark:text-gray-400 mt-0.5">{format(new Date(), 'EEEE, MMMM d, yyyy')}</p>
+                <p className="text-[10px] sm:text-xs text-gray-400 dark:text-gray-400 mt-0.5 truncate">{format(new Date(), 'EEE, MMM d, yyyy')}</p>
               </div>
             </div>
 
-            <div className="flex items-end gap-3 flex-shrink-0">
+            <div className="flex items-center sm:items-end gap-1.5 sm:gap-3 flex-shrink-0">
               <UserAvatarBadge profile={activeUserProfile} />
 
               {/* User Guide & Assist Button */}
               <button
                 onClick={() => setShowUserGuideModal(true)}
                 title={t('howItWorks', lang)}
-                className="flex flex-col items-center gap-1 group cursor-pointer"
+                className="flex flex-col items-center gap-0.5 sm:gap-1 group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-full flex items-center justify-center ring-2 ring-indigo-200 dark:ring-indigo-800 hover:ring-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all">
-                  <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 transition-colors" />
+                <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center ring-2 ring-indigo-200 dark:ring-indigo-800 hover:ring-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all">
+                  <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 transition-colors" />
                 </div>
-                <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700">{t('userGuide', lang)}</span>
+                <span className="text-[9px] sm:text-[10px] font-medium text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 hidden sm:inline">{t('userGuide', lang)}</span>
               </button>
 
               {/* Settings Button */}
               <button
                 onClick={() => setShowSettingsModal(true)}
                 title={t('settings', lang)}
-                className="flex flex-col items-center gap-1 group cursor-pointer"
+                className="flex flex-col items-center gap-0.5 sm:gap-1 group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-full flex items-center justify-center ring-2 ring-gray-200 dark:ring-gray-700 hover:ring-indigo-400 bg-gray-50 dark:bg-gray-700/60 hover:bg-indigo-50 dark:hover:bg-gray-700 transition-all">
-                  <Settings className="w-4 h-4 text-gray-600 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors" />
+                <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center ring-2 ring-gray-200 dark:ring-gray-700 hover:ring-indigo-400 bg-gray-50 dark:bg-gray-700/60 hover:bg-indigo-50 dark:hover:bg-gray-700 transition-all">
+                  <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors" />
                 </div>
-                <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{t('settings', lang)}</span>
+                <span className="text-[9px] sm:text-[10px] font-medium text-gray-500 dark:text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 hidden sm:inline">{t('settings', lang)}</span>
               </button>
 
               {isInstallable && (
-                <button onClick={promptInstall} title={t('install', lang)} className="flex flex-col items-center gap-1 group">
-                  <div className="w-11 h-11 rounded-full flex items-center justify-center ring-2 ring-indigo-200 hover:ring-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 transition-all">
-                    <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 transition-colors" />
+                <button onClick={promptInstall} title={t('install', lang)} className="flex flex-col items-center gap-0.5 sm:gap-1 group cursor-pointer">
+                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center ring-2 ring-indigo-200 hover:ring-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 transition-all">
+                    <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 transition-colors" />
                   </div>
-                  <span className="text-[10px] font-medium text-indigo-500 dark:text-indigo-400 group-hover:text-indigo-600">{t('install', lang)}</span>
+                  <span className="text-[9px] sm:text-[10px] font-medium text-indigo-500 dark:text-indigo-400 group-hover:text-indigo-600 hidden sm:inline">{t('install', lang)}</span>
                 </button>
               )}
 
-              <button onClick={logout} title={t('logout', lang)} className="flex flex-col items-center gap-1 group">
-                <div className="w-11 h-11 rounded-full flex items-center justify-center ring-2 ring-gray-200 dark:ring-gray-700 hover:ring-red-300 bg-gray-50 dark:bg-gray-700/60 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all">
-                  <LogOut className="w-4 h-4 text-gray-500 dark:text-gray-400 group-hover:text-red-500 transition-colors" />
+              <button onClick={logout} title={t('logout', lang)} className="flex flex-col items-center gap-0.5 sm:gap-1 group cursor-pointer">
+                <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center ring-2 ring-gray-200 dark:ring-gray-700 hover:ring-red-300 bg-gray-50 dark:bg-gray-700/60 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all">
+                  <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-500 dark:text-gray-400 group-hover:text-red-500 transition-colors" />
                 </div>
-                <span className="text-[10px] font-medium text-gray-400 dark:text-gray-400 group-hover:text-red-400">{t('logout', lang)}</span>
+                <span className="text-[9px] sm:text-[10px] font-medium text-gray-400 dark:text-gray-400 group-hover:text-red-400 hidden sm:inline">{t('logout', lang)}</span>
               </button>
             </div>
           </div>
         </div>
 
-        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex gap-1 overflow-x-auto">
+        <nav className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 border-t border-gray-100 dark:border-gray-750">
+          <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap text-sm ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'}`}>
-                  <Icon className="w-4 h-4" />{tab.label}
+                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap text-xs sm:text-sm cursor-pointer ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'}`}>
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />{tab.label}
                 </button>
               );
             })}
@@ -1775,7 +1780,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Read Only Banner */}
         {isReadOnly && (
           <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-2xl flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 shadow-sm">

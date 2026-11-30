@@ -947,7 +947,7 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
                 </label>
 
                 {/* Category tabs */}
-                <div className="flex items-center gap-1 border-b border-gray-200 dark:border-gray-700 mb-2 overflow-x-auto pb-1">
+                <div className="flex items-center gap-1 border-b border-gray-200 dark:border-gray-700 mb-2 overflow-x-auto pb-1 no-scrollbar touch-scroll">
                   {PLAN_EMOJI_CATEGORIES.map((cat, idx) => (
                     <button
                       key={cat.name}
@@ -1085,7 +1085,7 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
             </div>
 
             {/* Modal Body: Checklist Items & Add Entry */}
-            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+            <div className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1 touch-scroll">
               {/* Add Entry Action Button */}
               {!isReadOnly && !showAddEntryLine && (
                 <button

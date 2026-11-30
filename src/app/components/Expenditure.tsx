@@ -1799,13 +1799,13 @@ export default function Expenditure({
                       <div
                         onMouseDown={() => setCanDragExpenseId(expense.id)}
                         onMouseUp={() => setCanDragExpenseId(null)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity cursor-grab text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-grab text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
                         title="Drag to reorder"
                       >
                         <GripVertical className="w-4 h-4" />
                       </div>
 
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1982,223 +1982,231 @@ export default function Expenditure({
 
       {/* Detail View Modal (Opens on card click; prompts deletions IN THE DETAILED VIEW ITSELF!) */}
       {activeDetailExpense && (
-        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full ${(activeDetailExpense.customColumns || []).length > 2 ? 'max-w-6xl' : 'max-w-3xl'} overflow-hidden animate-in fade-in zoom-in-95 duration-200`}>
-            {/* Screenshot Header Bar: Chevron ∨ | Icon + Title + (X entries) | + Add Entry | + Add Column | Trash Icon | Close X */}
-            <div className="p-4 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
-              {/* Left Side: Chevron + Icon + Title + (X entries) + Edit Button */}
-              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <ChevronDown className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" />
+        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className={`bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full ${(activeDetailExpense.customColumns || []).length > 2 ? 'max-w-6xl' : 'max-w-3xl'} max-h-[96vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200`}>
+            {/* Screenshot Header Bar: Responsive layout for mobile and desktop */}
+            <div className="p-3.5 sm:p-4 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 flex flex-col gap-2.5">
+              {/* Main Top Header Row */}
+              <div className="flex items-center justify-between gap-2">
+                {/* Left Side: Chevron + Icon + Title + Edit Button */}
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <ChevronDown className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" />
 
-                {editingExpense?.id === activeDetailExpense.id ? (
-                  <div className="flex items-center gap-2 flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
-                    <div className="relative flex-shrink-0">
+                  {editingExpense?.id === activeDetailExpense.id ? (
+                    <div className="flex items-center gap-2 flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowEditIconPicker((v) => !v)}
+                          className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-base hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors shadow-2xs"
+                          title="Change icon"
+                        >
+                          {editingExpense.icon || '🍔'}
+                        </button>
+
+                        {/* Emoji Picker Popover in Modal Header */}
+                        {showEditIconPicker && (
+                          <div className="absolute top-10 left-0 z-50 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl p-3 space-y-2 text-left">
+                            <div className="flex items-center justify-between text-xs font-bold text-gray-700 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                              <span>Choose Icon</span>
+                              <button
+                                type="button"
+                                onClick={() => setShowEditIconPicker(false)}
+                                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 p-0.5"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1 border-b border-gray-100 dark:border-gray-700 pb-1.5 overflow-x-auto no-scrollbar">
+                              {EMOJI_CATEGORIES.map((cat, idx) => (
+                                <button
+                                  key={cat.name}
+                                  type="button"
+                                  onClick={() => setEditEmojiTab(idx)}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap transition-colors ${
+                                    editEmojiTab === idx
+                                      ? 'bg-indigo-600 text-white'
+                                      : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                  }`}
+                                >
+                                  {cat.icon}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-5 gap-1 max-h-36 overflow-y-auto p-1">
+                              {EMOJI_CATEGORIES[editEmojiTab].emojis.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingExpense({ ...editingExpense, icon: emoji });
+                                    setShowEditIconPicker(false);
+                                  }}
+                                  className={`h-8 text-base rounded-lg flex items-center justify-center transition-transform hover:scale-110 ${
+                                    editingExpense.icon === emoji
+                                      ? 'bg-indigo-600 text-white shadow-xs'
+                                      : 'hover:bg-indigo-50 dark:hover:bg-indigo-950/60'
+                                  }`}
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={editingExpense.description}
+                        onChange={(e) =>
+                          setEditingExpense({ ...editingExpense, description: e.target.value })
+                        }
+                        onKeyDown={(e) => e.key === 'Enter' && handleSaveEditExpense()}
+                        autoFocus
+                        className="flex-1 min-w-0 px-2.5 py-1 text-sm border border-indigo-300 dark:border-indigo-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                      />
+
                       <button
                         type="button"
-                        onClick={() => setShowEditIconPicker((v) => !v)}
-                        className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-base hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors shadow-2xs"
-                        title="Change icon"
+                        onClick={handleSaveEditExpense}
+                        className="p-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors flex-shrink-0"
+                        title="Save title & icon"
                       >
-                        {editingExpense.icon || '🍔'}
+                        <Check className="w-4 h-4" />
                       </button>
-
-                      {/* Emoji Picker Popover in Modal Header */}
-                      {showEditIconPicker && (
-                        <div className="absolute top-10 left-0 z-50 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl p-3 space-y-2 text-left">
-                          <div className="flex items-center justify-between text-xs font-bold text-gray-700 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                            <span>Choose Icon</span>
-                            <button
-                              type="button"
-                              onClick={() => setShowEditIconPicker(false)}
-                              className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 p-0.5"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1 border-b border-gray-100 dark:border-gray-700 pb-1.5 overflow-x-auto">
-                            {EMOJI_CATEGORIES.map((cat, idx) => (
-                              <button
-                                key={cat.name}
-                                type="button"
-                                onClick={() => setEditEmojiTab(idx)}
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap transition-colors ${
-                                  editEmojiTab === idx
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                                }`}
-                              >
-                                {cat.icon}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="grid grid-cols-5 gap-1 max-h-36 overflow-y-auto p-1">
-                            {EMOJI_CATEGORIES[editEmojiTab].emojis.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => {
-                                  setEditingExpense({ ...editingExpense, icon: emoji });
-                                  setShowEditIconPicker(false);
-                                }}
-                                className={`h-8 text-base rounded-lg flex items-center justify-center transition-transform hover:scale-110 ${
-                                  editingExpense.icon === emoji
-                                    ? 'bg-indigo-600 text-white shadow-xs'
-                                    : 'hover:bg-indigo-50 dark:hover:bg-indigo-950/60'
-                                }`}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingExpense(null)}
+                        className="p-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors flex-shrink-0"
+                        title="Cancel"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
+                  ) : (
+                    <>
+                      <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-base shadow-2xs flex-shrink-0">
+                        {activeDetailExpense.icon || '🍔'}
+                      </div>
+                      <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 truncate">
+                        {activeDetailExpense.description}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditExpense(activeDetailExpense)}
+                        className="p-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
+                        title="Edit title & icon"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
 
-                    <input
-                      type="text"
-                      value={editingExpense.description}
-                      onChange={(e) =>
-                        setEditingExpense({ ...editingExpense, description: e.target.value })
-                      }
-                      onKeyDown={(e) => e.key === 'Enter' && handleSaveEditExpense()}
-                      autoFocus
-                      className="flex-1 min-w-0 px-2.5 py-1 text-sm border border-indigo-300 dark:border-indigo-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 dark:text-white bg-white dark:bg-gray-900"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={handleSaveEditExpense}
-                      className="p-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors flex-shrink-0"
-                      title="Save title & icon"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingExpense(null)}
-                      className="p-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors flex-shrink-0"
-                      title="Cancel"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-base shadow-2xs flex-shrink-0">
-                      {activeDetailExpense.icon || '🍔'}
-                    </div>
-                    <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 truncate">
-                      {activeDetailExpense.description}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEditExpense(activeDetailExpense)}
-                      className="p-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
-                      title="Edit title & icon"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="text-xs text-gray-400 dark:text-gray-500 font-semibold flex-shrink-0">
-                      (
-                      {
-                        (showAllModalHistory
-                          ? activeDetailExpense.items || []
-                          : getExpenseFilteredItems(activeDetailExpense)
-                        ).length
-                      }{' '}
-                      entries)
-                    </span>
-                    {formatLastUpdated(activeDetailExpense.updatedAt || activeDetailExpense.date) && (
-                      <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium flex items-center gap-1 flex-shrink-0">
-                        <Clock className="w-3 h-3 text-gray-400 dark:text-gray-500" />
-                        <span>Updated: {formatLastUpdated(activeDetailExpense.updatedAt || activeDetailExpense.date)}</span>
+                {/* Right Side Action Buttons */}
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                  {(activeDetailExpense.customColumns || []).length > 2 && (
+                    <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/80 p-0.5 sm:p-1 rounded-lg border border-gray-200 dark:border-gray-600 shadow-2xs">
+                      <button
+                        type="button"
+                        onClick={() => scrollModalTable('left')}
+                        className="p-1 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors cursor-pointer shadow-xs flex items-center justify-center"
+                        title="Scroll table left (←)"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                      <span className="text-[10px] font-bold text-gray-700 dark:text-gray-300 px-0.5 select-none hidden sm:inline">
+                        cols
                       </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setShowAllModalHistory((v) => !v)}
-                      className={`ml-2 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors flex-shrink-0 ${
-                        showAllModalHistory
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                          : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
-                      }`}
-                      title="Toggle between current period entries and complete card history"
-                    >
-                      {showAllModalHistory ? 'All History' : 'Period Filter'}
-                    </button>
-                  </>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => scrollModalTable('right')}
+                        className="p-1 bg-purple-600 hover:bg-purple-700 text-white rounded transition-colors cursor-pointer shadow-xs flex items-center justify-center"
+                        title="Scroll table right (→)"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddEntryModal((v) => !v)}
+                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Entry</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddColumnModal((v) => !v)}
+                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Add Column</span>
+                    <span className="sm:hidden">Column</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCardDeleteInModal((v) => !v)}
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                      confirmCardDeleteInModal
+                        ? 'bg-red-600 text-white'
+                        : 'text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40'
+                    }`}
+                    title="Delete card"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedExpenseDetailId(null);
+                      setShowAddColumnModal(false);
+                      setShowAddEntryModal(false);
+                      setShowTimePlannerModal(false);
+                      setConfirmCardDeleteInModal(false);
+                    }}
+                    className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Right Side: Horizontal Scroll Controls | + Add Entry (Purple) | + Add Column (Gray) | Red Trash Icon | Close X */}
-              <div className="flex items-center gap-2">
-                {(activeDetailExpense.customColumns || []).length > 2 && (
-                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/80 p-1 rounded-lg border border-gray-200 dark:border-gray-600 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => scrollModalTable('left')}
-                      className="p-1 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors cursor-pointer shadow-xs flex items-center justify-center"
-                      title="Scroll table left (←)"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </button>
-                    <span className="text-[10px] font-bold text-gray-700 dark:text-gray-300 px-1 select-none">
-                      cols
+              {/* Sub-bar: Entries count, Last updated time, Period Filter Toggle */}
+              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-750 flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-gray-600 dark:text-gray-300">
+                    {(showAllModalHistory
+                      ? activeDetailExpense.items || []
+                      : getExpenseFilteredItems(activeDetailExpense)
+                    ).length}{' '}
+                    entries
+                  </span>
+                  {formatLastUpdated(activeDetailExpense.updatedAt || activeDetailExpense.date) && (
+                    <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-gray-400 dark:text-gray-500" />
+                      <span>Updated: {formatLastUpdated(activeDetailExpense.updatedAt || activeDetailExpense.date)}</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => scrollModalTable('right')}
-                      className="p-1 bg-purple-600 hover:bg-purple-700 text-white rounded transition-colors cursor-pointer shadow-xs flex items-center justify-center"
-                      title="Scroll table right (→)"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => setShowAddEntryModal((v) => !v)}
-                  className="flex items-center gap-1 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-xs transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Entry</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowAddColumnModal((v) => !v)}
-                  className="flex items-center gap-1 px-3.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-bold text-xs rounded-lg transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Column</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setConfirmCardDeleteInModal((v) => !v)}
-                  className={`p-1.5 rounded-lg transition-colors ${
-                    confirmCardDeleteInModal
-                      ? 'bg-red-600 text-white'
-                      : 'text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40'
+                  onClick={() => setShowAllModalHistory((v) => !v)}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors flex-shrink-0 cursor-pointer ${
+                    showAllModalHistory
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
                   }`}
-                  title="Delete card"
+                  title="Toggle between current period entries and complete card history"
                 >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedExpenseDetailId(null);
-                    setShowAddColumnModal(false);
-                    setShowAddEntryModal(false);
-                    setShowTimePlannerModal(false);
-                    setConfirmCardDeleteInModal(false);
-                  }}
-                  className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  <X className="w-5 h-5" />
+                  {showAllModalHistory ? 'All History' : 'Period Filter'}
                 </button>
               </div>
             </div>
@@ -2269,57 +2277,107 @@ export default function Expenditure({
 
 
 
-            {/* Add New Entry Drawer */}
+            {/* Add New Entry Drawer - Fully Responsive Mobile Format */}
             {showAddEntryModal && (
-              <div className="p-3 bg-indigo-50/80 dark:bg-gray-900 border-b border-indigo-100 dark:border-gray-700 space-y-2 animate-in slide-in-from-top-1 duration-150">
-                <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 uppercase tracking-wider block">
-                  + Add New Entry
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="date"
-                    value={
-                      itemForms[activeDetailExpense.id]?.date || format(new Date(), 'yyyy-MM-dd')
-                    }
-                    onChange={(e) =>
-                      setItemForms((prev) => ({
-                        ...prev,
-                        [activeDetailExpense.id]: {
-                          ...(prev[activeDetailExpense.id] || {
-                            date: format(new Date(), 'yyyy-MM-dd'),
-                            item: '',
-                            amount: '',
-                            customValues: {},
-                          }),
-                          date: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-36 px-3 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Detail description..."
-                    value={itemForms[activeDetailExpense.id]?.item || ''}
-                    onChange={(e) =>
-                      setItemForms((prev) => ({
-                        ...prev,
-                        [activeDetailExpense.id]: {
-                          ...(prev[activeDetailExpense.id] || {
-                            date: format(new Date(), 'yyyy-MM-dd'),
-                            item: '',
-                            amount: '',
-                            customValues: {},
-                          }),
-                          item: e.target.value,
-                        },
-                      }))
-                    }
-                    onKeyDown={(e) =>
-                      e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
-                    }
-                    className="flex-1 min-w-[140px] px-3 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                  />
+              <div className="p-3 sm:p-4 bg-indigo-50/90 dark:bg-gray-900 border-b border-indigo-100 dark:border-gray-700 space-y-3 animate-in slide-in-from-top-1 duration-150">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Plus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Add New Entry</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddEntryModal(false)}
+                    className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg sm:hidden cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-end sm:gap-2">
+                  {/* Date and Amount in 2-column grid on mobile */}
+                  <div className="grid grid-cols-2 gap-2 sm:contents">
+                    <div className="relative">
+                      <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Date</label>
+                      <input
+                        type="date"
+                        value={
+                          itemForms[activeDetailExpense.id]?.date || format(new Date(), 'yyyy-MM-dd')
+                        }
+                        onChange={(e) =>
+                          setItemForms((prev) => ({
+                            ...prev,
+                            [activeDetailExpense.id]: {
+                              ...(prev[activeDetailExpense.id] || {
+                                date: format(new Date(), 'yyyy-MM-dd'),
+                                item: '',
+                                amount: '',
+                                customValues: {},
+                              }),
+                              date: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full sm:w-36 px-2.5 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs"
+                      />
+                    </div>
+
+                    <div className="relative">
+                      <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Amount (₹)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Amount (₹)..."
+                        value={itemForms[activeDetailExpense.id]?.amount || ''}
+                        onChange={(e) =>
+                          setItemForms((prev) => ({
+                            ...prev,
+                            [activeDetailExpense.id]: {
+                              ...(prev[activeDetailExpense.id] || {
+                                date: format(new Date(), 'yyyy-MM-dd'),
+                                item: '',
+                                amount: '',
+                                customValues: {},
+                              }),
+                              amount: e.target.value,
+                            },
+                          }))
+                        }
+                        onKeyDown={(e) =>
+                          e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
+                        }
+                        className="w-full sm:w-28 px-2.5 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 text-right font-bold shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Detail Description */}
+                  <div className="w-full sm:flex-1 sm:min-w-[140px]">
+                    <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Description</label>
+                    <input
+                      type="text"
+                      placeholder="Detail description..."
+                      value={itemForms[activeDetailExpense.id]?.item || ''}
+                      onChange={(e) =>
+                        setItemForms((prev) => ({
+                          ...prev,
+                          [activeDetailExpense.id]: {
+                            ...(prev[activeDetailExpense.id] || {
+                              date: format(new Date(), 'yyyy-MM-dd'),
+                              item: '',
+                              amount: '',
+                              customValues: {},
+                            }),
+                            item: e.target.value,
+                          },
+                        }))
+                      }
+                      onKeyDown={(e) =>
+                        e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
+                      }
+                      className="w-full px-3 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs"
+                    />
+                  </div>
 
                   {/* Custom Column Inputs in Form with Spender Selector */}
                   {(activeDetailExpense.customColumns || []).map((col) => {
@@ -2328,123 +2386,105 @@ export default function Expenditure({
                       col.toLowerCase().includes('paid') ||
                       col.toLowerCase().includes('payer');
                     return (
-                      <div key={col} className="relative flex items-center">
-                        <input
-                          type="text"
-                          placeholder={col}
-                          value={itemForms[activeDetailExpense.id]?.customValues?.[col] || ''}
-                          onChange={(e) =>
-                            setItemForms((prev) => ({
-                              ...prev,
-                              [activeDetailExpense.id]: {
-                                ...(prev[activeDetailExpense.id] || {
-                                  date: format(new Date(), 'yyyy-MM-dd'),
-                                  item: '',
-                                  amount: '',
-                                  customValues: {},
-                                }),
-                                customValues: {
-                                  ...(prev[activeDetailExpense.id]?.customValues || {}),
-                                  [col]: e.target.value,
+                      <div key={col} className="w-full sm:w-auto relative flex flex-col sm:flex-row sm:items-center">
+                        <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">{col}</label>
+                        <div className="relative w-full sm:w-auto">
+                          <input
+                            type="text"
+                            placeholder={col}
+                            value={itemForms[activeDetailExpense.id]?.customValues?.[col] || ''}
+                            onChange={(e) =>
+                              setItemForms((prev) => ({
+                                ...prev,
+                                [activeDetailExpense.id]: {
+                                  ...(prev[activeDetailExpense.id] || {
+                                    date: format(new Date(), 'yyyy-MM-dd'),
+                                    item: '',
+                                    amount: '',
+                                    customValues: {},
+                                  }),
+                                  customValues: {
+                                    ...(prev[activeDetailExpense.id]?.customValues || {}),
+                                    [col]: e.target.value,
+                                  },
                                 },
-                              },
-                            }))
-                          }
-                          className={`px-3 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
-                            isSpenderCol ? 'w-36 pr-7' : 'w-28'
-                          }`}
-                        />
-                        {isSpenderCol && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setDailySpenderPicker({
-                                target: 'add_form',
-                                column: col,
-                                anchorRect: rect,
-                              });
-                              setDailySpenderSearch('');
-                            }}
-                            className="absolute right-1.5 p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
-                            title="Select spender from columns / members"
-                          >
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                              }))
+                            }
+                            className={`w-full px-3 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs ${
+                              isSpenderCol ? 'sm:w-36 pr-7' : 'sm:w-28'
+                            }`}
+                          />
+                          {isSpenderCol && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setDailySpenderPicker({
+                                  target: 'add_form',
+                                  column: col,
+                                  anchorRect: rect,
+                                });
+                                setDailySpenderSearch('');
+                              }}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                              title="Select spender from columns / members"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
 
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Amount (₹)..."
-                    value={itemForms[activeDetailExpense.id]?.amount || ''}
-                    onChange={(e) =>
-                      setItemForms((prev) => ({
-                        ...prev,
-                        [activeDetailExpense.id]: {
-                          ...(prev[activeDetailExpense.id] || {
-                            date: format(new Date(), 'yyyy-MM-dd'),
-                            item: '',
-                            amount: '',
-                            customValues: {},
-                          }),
-                          amount: e.target.value,
-                        },
-                      }))
-                    }
-                    onKeyDown={(e) =>
-                      e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
-                    }
-                    className="w-28 px-3 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 text-right"
-                  />
+                  {/* Actions Row */}
+                  <div className="flex items-center gap-2 pt-1 sm:pt-0 w-full sm:w-auto">
+                    {(activeDetailExpense.customColumns || []).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const amt = Number(itemForms[activeDetailExpense.id]?.amount) || 0;
+                          setDailySplitPopover({
+                            target: 'add_form',
+                            totalAmount: amt,
+                            anchorRect: rect,
+                          });
+                          setDailySplitMode('equal');
+                          setDailySplitSearch('');
+                          setDailySplitSelectedCols([]);
+                        }}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 shadow-2xs transition-colors cursor-pointer"
+                        title="Split amount across custom columns"
+                      >
+                        <Divide className="w-3.5 h-3.5" />
+                        <span>Split</span>
+                      </button>
+                    )}
 
-                  {(activeDetailExpense.customColumns || []).length > 0 && (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const amt = Number(itemForms[activeDetailExpense.id]?.amount) || 0;
-                        setDailySplitPopover({
-                          target: 'add_form',
-                          totalAmount: amt,
-                          anchorRect: rect,
-                        });
-                        setDailySplitMode('equal');
-                        setDailySplitSearch('');
-                        setDailySplitSelectedCols([]);
-                      }}
-                      className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 shadow-2xs transition-colors cursor-pointer"
-                      title="Split amount across custom columns"
+                      onClick={() => handleAddLineItem(activeDetailExpense.id)}
+                      className="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                     >
-                      <Divide className="w-3.5 h-3.5" />
-                      <span>Split</span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Save Entry</span>
                     </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => handleAddLineItem(activeDetailExpense.id)}
-                    className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 shadow-sm cursor-pointer"
-                  >
-                    Save Entry
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddEntryModal(false)}
-                    className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddEntryModal(false)}
+                      className="hidden sm:inline-flex p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
 
             {/* Modal Body: Formatted Table with Horizontal Scrolling & Sticky Headers */}
-            <div className="p-4 sm:p-6 space-y-4">
-              <div className="relative group/modal-table">
+            <div className="p-3 sm:p-6 space-y-4 flex-1 overflow-hidden flex flex-col">
+              <div className="relative group/modal-table flex-1 min-h-0 flex flex-col">
                 {/* Floating horizontal navigation buttons */}
                 {(activeDetailExpense.customColumns || []).length > 2 && (
                   <>
@@ -2550,7 +2590,7 @@ export default function Expenditure({
                               ) : (
                                 <div className="flex items-center gap-1 group/col">
                                   <span>{col}</span>
-                                  <div className="flex items-center gap-0.5 opacity-0 group-hover/col:opacity-100 transition-opacity">
+                                  <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover/col:opacity-100 transition-opacity">
                                     <button
                                       onClick={() => setEditingColumn({ original: col, text: col })}
                                       className="p-0.5 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded cursor-pointer"
@@ -3455,26 +3495,26 @@ export default function Expenditure({
 
       {/* Modal: Add Expense Card with Title, Icon (Emoji Picker) */}
       {showAddModal && (
-        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white dark:bg-gray-850 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md max-h-[92vh] sm:max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50">
+            <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-gray-100 dark:border-gray-750 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-gray-800 dark:to-gray-850">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
                   <Plus className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-gray-900">Add New Expense Card</h3>
+                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">Add New Expense Card</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-200/50"
+                className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-200/50 dark:hover:bg-gray-750 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Form Content */}
-            <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {/* Title / Item Name */}
               <div>
                 <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
@@ -3491,7 +3531,7 @@ export default function Expenditure({
                     }
                   }}
                   autoFocus
-                  className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                  className={`w-full px-3.5 py-2.5 sm:py-2 text-sm border rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
                     isDuplicateTitle
                       ? 'border-red-400 dark:border-red-500 focus:ring-red-400'
                       : 'border-gray-300 dark:border-gray-600 focus:ring-indigo-500'
@@ -3511,22 +3551,22 @@ export default function Expenditure({
 
               {/* Emoji Icon Picker */}
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between">
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 flex items-center justify-between">
                   <span>Icon / Emoji</span>
-                  <span className="text-gray-400 font-normal text-[11px]">Selected: {selectedIcon}</span>
+                  <span className="text-gray-400 dark:text-gray-500 font-normal text-[11px]">Selected: {selectedIcon}</span>
                 </label>
 
                 {/* Category tabs */}
-                <div className="flex items-center gap-1 border-b border-gray-200 mb-2 overflow-x-auto pb-1">
+                <div className="flex items-center gap-1 border-b border-gray-200 dark:border-gray-700 mb-2 overflow-x-auto pb-1 no-scrollbar touch-scroll">
                   {EMOJI_CATEGORIES.map((cat, idx) => (
                     <button
                       key={cat.name}
                       type="button"
                       onClick={() => setActiveEmojiTab(idx)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-all cursor-pointer ${
                         activeEmojiTab === idx
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'bg-gray-100 dark:bg-gray-750 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
                       <span>{cat.icon}</span>
@@ -3536,16 +3576,16 @@ export default function Expenditure({
                 </div>
 
                 {/* Emoji Grid */}
-                <div className="grid grid-cols-7 gap-1.5 p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5 p-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl">
                   {EMOJI_CATEGORIES[activeEmojiTab].emojis.map((emoji) => (
                     <button
                       key={emoji}
                       type="button"
                       onClick={() => setSelectedIcon(emoji)}
-                      className={`h-9 text-lg rounded-lg flex items-center justify-center transition-transform hover:scale-125 ${
+                      className={`h-9 text-lg rounded-lg flex items-center justify-center transition-transform hover:scale-125 cursor-pointer ${
                         selectedIcon === emoji
                           ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-400'
-                          : 'hover:bg-white'
+                          : 'hover:bg-white dark:hover:bg-gray-800'
                       }`}
                     >
                       {emoji}
@@ -3556,11 +3596,11 @@ export default function Expenditure({
             </div>
 
             {/* Modal Actions */}
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 dark:bg-gray-850 flex items-center justify-end gap-3">
+            <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-gray-100 dark:border-gray-750 bg-gray-50 dark:bg-gray-900 flex items-center justify-end gap-3 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white rounded-xl hover:bg-gray-200/60 dark:hover:bg-gray-700 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white rounded-xl hover:bg-gray-200/60 dark:hover:bg-gray-750 cursor-pointer"
               >
                 Cancel
               </button>

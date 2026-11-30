@@ -1151,7 +1151,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
         {!isReadOnly && (
           <button
             onClick={handleAddTrip}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add New Trip
@@ -1222,7 +1222,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                       <div
                         onMouseDown={(e) => { e.stopPropagation(); setCanDragId(trip.id); }}
                         onMouseUp={(e) => { e.stopPropagation(); setCanDragId(null); }}
-                        className="opacity-0 group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
                         title="Drag to reorder"
                       >
                         <GripVertical className="w-4 h-4" />
@@ -1434,7 +1434,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
 
                           <div
                             ref={(el) => { tableContainerRefs.current[trip.id] = el; }}
-                            className="overflow-x-auto overflow-y-auto min-h-[340px] max-h-[70vh] border border-gray-200 dark:border-gray-700 rounded-xl scrollbar-thin relative"
+                            className="overflow-x-auto overflow-y-auto touch-scroll min-h-[340px] max-h-[70vh] border border-gray-200 dark:border-gray-700 rounded-xl scrollbar-thin relative"
                           >
                             <table className="w-full border-collapse">
                               <thead className="sticky top-0 z-20 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-xs">
@@ -1856,7 +1856,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                                                     <span className={value ? "font-medium text-gray-800 dark:text-gray-200" : "text-gray-400 dark:text-gray-500 italic"}>
                                                       {value || 'Assign Spender'}
                                                     </span>
-                                                    <ChevronDown className="w-3 h-3 text-gray-400 opacity-0 group-hover/sp:opacity-100 transition-opacity" />
+                                                    <ChevronDown className="w-3 h-3 text-gray-400 opacity-100 sm:opacity-0 sm:group-hover/sp:opacity-100 transition-opacity" />
                                                   </button>
                                               ) : (
                                                 value || <span className="text-gray-300 dark:text-gray-600 italic">—</span>
@@ -2673,7 +2673,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
         return createPortal(
           <>
             <div
-              className="fixed inset-0 z-[9998]"
+              className="fixed inset-0 bg-black/40 sm:bg-transparent z-[9998] backdrop-blur-xs sm:backdrop-blur-none"
               onClick={() => {
                 setActiveSpenderPicker(null);
                 setSpenderSearch('');
@@ -2681,9 +2681,9 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
             />
             <div
               ref={spenderPickerRef}
-              style={getFloatingPopoverStyle(activeSpenderPicker.anchorRect, 230)}
+              style={getFloatingPopoverStyle(activeSpenderPicker.anchorRect, 240)}
               onClick={(e) => e.stopPropagation()}
-              className="fixed z-[9999] bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-2.5 text-left w-[230px] animate-in fade-in duration-100"
+              className="fixed z-[9999] inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-auto max-w-xs sm:max-w-none sm:w-[240px] mx-auto sm:mx-0 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-3 text-left animate-in fade-in duration-100"
             >
               <div className="flex items-center gap-1.5 px-2 py-1.5 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg mb-2">
                 <Search className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
@@ -2761,7 +2761,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                         e.stopPropagation();
                         handleDeleteSpender(activeSpenderPicker.tripId, name);
                       }}
-                      className="opacity-0 group-hover/spitem:opacity-100 p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded transition-all cursor-pointer flex-shrink-0"
+                      className="opacity-100 sm:opacity-0 sm:group-hover/spitem:opacity-100 p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded transition-all cursor-pointer flex-shrink-0"
                       title={`Delete "${name}" from spender list`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
