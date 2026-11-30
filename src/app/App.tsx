@@ -1508,130 +1508,77 @@ function PageNavDrawer({
             </button>
           </div>
 
-          {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto touch-scroll p-4 space-y-5">
-            {/* 1. All Pages in Circles with Icons Section */}
-            <div>
-              <div className="flex items-center justify-between mb-2.5 px-0.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-                  <LayoutGrid className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  All Pages In Circle
-                </span>
-                <span className="text-xxs text-gray-400 dark:text-gray-500 font-medium">
-                  Tap to view page
-                </span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2.5 p-3 bg-gray-50 dark:bg-gray-900/60 rounded-2xl border border-gray-100 dark:border-gray-800">
-                {tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        onSelectTab(tab.id);
-                        onClose();
-                      }}
-                      className="flex flex-col items-center gap-1 group cursor-pointer transition-transform active:scale-95"
-                      title={tab.label}
-                    >
-                      <div
-                        className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${
-                          isActive
-                            ? `${tab.activeBg} ring-3 ring-indigo-400/60 dark:ring-indigo-500/60 shadow-md scale-105`
-                            : `${tab.bgClass} border hover:scale-110 shadow-2xs`
-                        }`}
-                      >
-                        <Icon className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                      <span
-                        className={`text-[11px] font-semibold text-center truncate w-full ${
-                          isActive
-                            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-                            : 'text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
-                        }`}
-                      >
-                        {tab.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Drawer Body: Clean Navigation List */}
+          <div className="flex-1 overflow-y-auto touch-scroll p-4 space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 flex items-center gap-1.5">
+                <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                Navigation List
+              </span>
+              <span className="text-xxs text-gray-400 dark:text-gray-500">
+                {tabs.length} Pages Available
+              </span>
             </div>
 
-            {/* 2. Left Hand Navigation List Section */}
-            <div>
-              <div className="flex items-center justify-between mb-2 px-0.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-                  <ListChecks className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  Left Hand Navigation List
-                </span>
-                <span className="text-xxs text-gray-400 dark:text-gray-500">
-                  Detailed view
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                {tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        onSelectTab(tab.id);
-                        onClose();
-                      }}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-xl transition-all cursor-pointer text-left border group ${
-                        isActive
-                          ? 'bg-indigo-50/90 dark:bg-indigo-950/70 border-indigo-200 dark:border-indigo-800 shadow-xs'
-                          : 'bg-white dark:bg-gray-800/80 border-gray-100 dark:border-gray-750 hover:bg-gray-50 dark:hover:bg-gray-750 hover:border-gray-200 dark:hover:border-gray-700 shadow-2xs'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${
-                            isActive
-                              ? `${tab.activeBg} shadow-xs ring-2 ring-indigo-400/40`
-                              : `${tab.bgClass}`
-                          }`}
-                        >
-                          <Icon className="w-4.5 h-4.5 stroke-[2.2]" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`text-sm font-semibold truncate ${
-                                isActive
-                                  ? 'text-indigo-600 dark:text-indigo-300 font-bold'
-                                  : 'text-gray-900 dark:text-gray-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
-                              }`}
-                            >
-                              {tab.label}
-                            </span>
-                            {isActive && (
-                              <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold shadow-2xs">
-                                Active
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                            {tab.desc}
-                          </p>
-                        </div>
-                      </div>
-                      <ChevronRight
-                        className={`w-4 h-4 shrink-0 transition-transform ${
+            <div className="space-y-1.5">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => {
+                      onSelectTab(tab.id);
+                      onClose();
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-xl transition-all cursor-pointer text-left border group ${
+                      isActive
+                        ? 'bg-indigo-50/90 dark:bg-indigo-950/70 border-indigo-200 dark:border-indigo-800 shadow-xs'
+                        : 'bg-white dark:bg-gray-800/80 border-gray-100 dark:border-gray-750 hover:bg-gray-50 dark:hover:bg-gray-750 hover:border-gray-200 dark:hover:border-gray-700 shadow-2xs'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${
                           isActive
-                            ? 'text-indigo-600 dark:text-indigo-400 translate-x-0.5'
-                            : 'text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5'
+                            ? `${tab.activeBg} shadow-xs ring-2 ring-indigo-400/40`
+                            : `${tab.bgClass}`
                         }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+                      >
+                        <Icon className="w-4.5 h-4.5 stroke-[2.2]" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-sm font-semibold truncate ${
+                              isActive
+                                ? 'text-indigo-600 dark:text-indigo-300 font-bold'
+                                : 'text-gray-900 dark:text-gray-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                            }`}
+                          >
+                            {tab.label}
+                          </span>
+                          {isActive && (
+                            <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold shadow-2xs">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                          {tab.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 transition-transform ${
+                        isActive
+                          ? 'text-indigo-600 dark:text-indigo-400 translate-x-0.5'
+                          : 'text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1664,6 +1611,132 @@ function PageNavDrawer({
   );
 }
 
+// ── Floating Semi-Circle Arc Menu for Second Row Menu Icon ──────────────────
+function FloatingSemiCircleMenu({
+  isOpen,
+  onClose,
+  anchorOrigin,
+  tabs,
+  activeTab,
+  onSelectTab,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  anchorOrigin: { x: number; y: number } | null;
+  tabs: PageNavItem[];
+  activeTab: Tab;
+  onSelectTab: (t: Tab) => void;
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !anchorOrigin) return null;
+
+  const { x: cx, y: cy } = anchorOrigin;
+  // Radius adapting gracefully to mobile viewports
+  const R = typeof window !== 'undefined' && window.innerWidth < 400 ? 104 : 116;
+
+  // Fan out semi-circle from top-right (-28deg) to straight down (+92deg)
+  const startAngle = -28;
+  const endAngle = 92;
+
+  const items = tabs.map((tab, idx) => {
+    const angleDeg =
+      tabs.length > 1
+        ? startAngle + (idx * (endAngle - startAngle)) / (tabs.length - 1)
+        : 0;
+    const rad = (angleDeg * Math.PI) / 180;
+    const x = cx + R * Math.cos(rad);
+    const y = cy + R * Math.sin(rad);
+    return { tab, x, y, angleDeg };
+  });
+
+  return (
+    <div className="fixed inset-0 z-[55] overflow-hidden">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in"
+        onClick={onClose}
+      />
+
+      {/* Spoke lines connecting central menu button to floating circle icons */}
+      <svg className="fixed inset-0 pointer-events-none z-[56] w-full h-full overflow-visible">
+        {items.map((it) => (
+          <line
+            key={`spoke-${it.tab.id}`}
+            x1={cx}
+            y1={cy}
+            x2={it.x}
+            y2={it.y}
+            stroke="currentColor"
+            className="text-indigo-400/50 dark:text-indigo-400/40"
+            strokeWidth="1.5"
+            strokeDasharray="3 3"
+          />
+        ))}
+      </svg>
+
+      {/* Morphing Center Close Button at (cx, cy) */}
+      <button
+        onClick={onClose}
+        className="fixed -translate-x-1/2 -translate-y-1/2 z-[58] w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 text-white shadow-xl ring-4 ring-indigo-400/50 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
+        style={{ left: `${cx}px`, top: `${cy}px` }}
+        title="Close menu"
+        aria-label="Close page menu"
+      >
+        <X className="w-4 h-4 stroke-[2.5]" />
+      </button>
+
+      {/* Floating Circular Page Icons along the Semi-Circle */}
+      {items.map((it, idx) => {
+        const Icon = it.tab.icon;
+        const isActive = activeTab === it.tab.id;
+        return (
+          <button
+            key={it.tab.id}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectTab(it.tab.id);
+              onClose();
+            }}
+            className={`fixed -translate-x-1/2 -translate-y-1/2 z-[57] w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer group shadow-xl active:scale-95 animate-in zoom-in-50 duration-200 ${
+              isActive
+                ? `${it.tab.activeBg} ring-4 ring-indigo-400/80 dark:ring-indigo-500/80 shadow-indigo-500/50 scale-110`
+                : `${it.tab.bgClass} border-2 hover:scale-115 shadow-md`
+            }`}
+            style={{
+              left: `${it.x}px`,
+              top: `${it.y}px`,
+              animationDelay: `${idx * 25}ms`,
+            }}
+            title={it.tab.label}
+            aria-label={it.tab.label}
+          >
+            <Icon className="w-5 h-5 stroke-[2.2] group-hover:scale-110 transition-transform" />
+
+            {/* Floating label pill */}
+            <span
+              className={`absolute left-full ml-2 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shadow-md pointer-events-none transition-all duration-150 backdrop-blur-xs ${
+                isActive
+                  ? 'bg-indigo-600 text-white opacity-100'
+                  : 'bg-gray-900/90 dark:bg-gray-800 text-white opacity-0 group-hover:opacity-100'
+              }`}
+            >
+              {it.tab.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const {
@@ -1691,6 +1764,24 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserGuideModal, setShowUserGuideModal] = useState(false);
   const [showNavDrawer, setShowNavDrawer] = useState(false);
+  const [showRadialMenu, setShowRadialMenu] = useState(false);
+  const [radialOrigin, setRadialOrigin] = useState<{ x: number; y: number } | null>(null);
+  const navMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  const handleToggleRadialMenu = () => {
+    if (!showRadialMenu) {
+      const rect = navMenuButtonRef.current?.getBoundingClientRect();
+      if (rect) {
+        setRadialOrigin({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        });
+      }
+      setShowRadialMenu(true);
+    } else {
+      setShowRadialMenu(false);
+    }
+  };
 
   // Theme State ('light' | 'dark')
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -2075,15 +2166,19 @@ export default function App() {
 
         <nav className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 border-t border-gray-100 dark:border-gray-750">
           <div className="flex items-center gap-1.5 py-0.5">
-            {/* Quick Page Navigator Button */}
+            {/* Floating Semi-Circle Arc Menu Button */}
             <button
+              ref={navMenuButtonRef}
               type="button"
-              onClick={() => setShowNavDrawer(true)}
-              title="All Pages in Circle & Navigation List"
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-xl border border-indigo-200 dark:border-indigo-800/80 transition-all shrink-0 cursor-pointer shadow-2xs group"
+              onClick={handleToggleRadialMenu}
+              title="Quick Floating Page Switcher"
+              className={`flex items-center justify-center p-2 sm:px-3 sm:py-2 text-xs font-bold rounded-xl border transition-all shrink-0 cursor-pointer shadow-2xs group ${
+                showRadialMenu
+                  ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-400/50 shadow-md'
+                  : 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border-indigo-200 dark:border-indigo-800/80'
+              }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:rotate-12 transition-transform" />
-              <span className="hidden xs:inline">All Pages</span>
+              <LayoutGrid className={`w-4 h-4 transition-transform duration-200 ${showRadialMenu ? 'rotate-90' : 'group-hover:rotate-12'}`} />
             </button>
 
             <div className="h-5 w-px bg-gray-200 dark:bg-gray-700 shrink-0 mx-0.5" />
@@ -2225,7 +2320,7 @@ export default function App() {
         />
       )}
 
-      {/* Page Navigation Left Hand Drawer with All Pages in Circle & List */}
+      {/* Page Navigation Left Hand Drawer (from Top Header Icon) */}
       {showNavDrawer && (
         <PageNavDrawer
           isOpen={showNavDrawer}
@@ -2236,6 +2331,18 @@ export default function App() {
           onOpenSettings={() => setShowSettingsModal(true)}
           onOpenUserGuide={() => setShowUserGuideModal(true)}
           userProfile={userProfile}
+        />
+      )}
+
+      {/* Floating Semi-Circle Arc Menu (from Second Row Menu Icon) */}
+      {showRadialMenu && (
+        <FloatingSemiCircleMenu
+          isOpen={showRadialMenu}
+          onClose={() => setShowRadialMenu(false)}
+          anchorOrigin={radialOrigin}
+          tabs={tabs}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
         />
       )}
       </div>
