@@ -1194,6 +1194,19 @@ export default function Expenditure({
     return activeItemsList.find((e) => e.id === selectedExpenseDetailId) || null;
   }, [activeItemsList, selectedExpenseDetailId]);
 
+  const closeDetailModal = () => {
+    setSelectedExpenseDetailId(null);
+    setShowAddColumnModal(false);
+    setShowAddEntryModal(false);
+    setShowTimePlannerModal(false);
+    setConfirmCardDeleteInModal(false);
+    setEditingExpense(null);
+    setShowEditIconPicker(false);
+    setEditingItem(null);
+    setDailySpenderPicker(null);
+    setDailySpenderSearch('');
+  };
+
   const displayUserName = userAvatarProfile?.name || partner1Name || activePerson || 'User';
 
   const sanitizePdfText = (text: string): string => {
@@ -2507,8 +2520,18 @@ export default function Expenditure({
 
       {/* Detail View Modal (Opens on card click; prompts deletions IN THE DETAILED VIEW ITSELF!) */}
       {activeDetailExpense && (
-        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-          <div className={`bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full ${(activeDetailExpense.customColumns || []).length > 2 ? 'max-w-6xl' : 'max-w-3xl'} max-h-[96vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200`}>
+        <div
+          className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 cursor-pointer"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeDetailModal();
+            }
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`cursor-default bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full ${(activeDetailExpense.customColumns || []).length > 2 ? 'max-w-6xl' : 'max-w-3xl'} max-h-[96vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200`}
+          >
             {/* Screenshot Header Bar: Responsive layout for mobile and desktop */}
             <div className="p-3.5 sm:p-4 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 flex flex-col gap-2.5">
               {/* Main Top Header Row */}
@@ -2689,13 +2712,7 @@ export default function Expenditure({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedExpenseDetailId(null);
-                      setShowAddColumnModal(false);
-                      setShowAddEntryModal(false);
-                      setShowTimePlannerModal(false);
-                      setConfirmCardDeleteInModal(false);
-                    }}
+                    onClick={closeDetailModal}
                     className="p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
@@ -3364,14 +3381,28 @@ export default function Expenditure({
               </div>
             </div>
 
-            {/* Modal Footer: Total Spent / Total Credit */}
-            <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
-                {activeDetailExpense.description} {isCreditMode ? 'Total Credit' : 'Total Spent'}:
-              </span>
-              <span className={`text-lg font-extrabold ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
-                ₹{getExpenseTotal(activeDetailExpense).toFixed(2)}
-              </span>
+            {/* Modal Footer: Total Spent / Total Credit + Done Button */}
+            <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
+                <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 truncate">
+                  {activeDetailExpense.description} {isCreditMode ? 'Total Credit' : 'Total Spent'}:
+                </span>
+                <span className={`text-base sm:text-lg font-extrabold ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
+                  ₹{getExpenseTotal(activeDetailExpense).toFixed(2)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={closeDetailModal}
+                className={`flex items-center gap-1.5 px-4 py-2 text-white font-bold text-xs rounded-xl shadow-sm transition-colors cursor-pointer flex-shrink-0 ${
+                  isCreditMode
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
+              >
+                <Check className="w-4 h-4" />
+                <span>Done</span>
+              </button>
             </div>
           </div>
         </div>
