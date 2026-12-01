@@ -1,15 +1,23 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
 import { createPortal } from 'react-dom';
-import { Check, Pencil, UtensilsCrossed, Plus, X, ChevronDown, ChevronLeft, ChevronRight, List, Trash2, Save, Search, FileText, Printer } from 'lucide-react';
+import { Check, Pencil, UtensilsCrossed, Plus, X, ChevronDown, ChevronLeft, ChevronRight, List, Trash2, Save, Search, FileText, Download } from 'lucide-react';
 import { format, startOfWeek, addDays, addWeeks, subWeeks, isToday } from 'date-fns';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import {
+  UserAvatarProfile,
+  sanitizePdfText,
+  drawReportHeader,
+  drawReportFooters,
+} from '../utils/pdfReport';
 
 type Person = 'partner1' | 'partner2' | 'both';
 type MealStatus = 'planned' | 'cooked' | 'changed' | 'ate-out';
 type MealType = 'morningDrink' | 'breakfast' | 'snacks' | 'lunch' | 'fruit' | 'dinner';
 
 interface MealEntry { planned: string; status: MealStatus; actual?: string; }
-interface Props { activePerson: Person; partner1Name: string; partner2Name: string; accessToken: string | null; onUnsavedChanges?: (hasChanges: boolean, save: () => void) => void; }
+interface Props { activePerson: Person; partner1Name: string; partner2Name: string; userAvatarProfile?: UserAvatarProfile; accessToken: string | null; onUnsavedChanges?: (hasChanges: boolean, save: () => void) => void; }
 
 const MEAL_COLUMNS: { key: MealType; label: string; color: string }[] = [
   { key: 'morningDrink', label: 'Morning Drink', color: 'sky' },
@@ -450,7 +458,7 @@ function MealCell({ entry, options, onAddOption, onDeleteOption, onChange }: {
 // ── Main ──────────────────────────────────────────────────────────────────────
 const EMPTY_OPTIONS: OptionsByMeal = { morningDrink: [], breakfast: [], snacks: [], lunch: [], fruit: [], dinner: [] };
 
-export default function MealSchedule({ activePerson, partner1Name, partner2Name, accessToken, onUnsavedChanges }: Props) {
+export default function MealSchedule({ activePerson, partner1Name, partner2Name, userAvatarProfile, accessToken, onUnsavedChanges }: Props) {
   const [weekStart, setWeekStart] = useState<Date>(() =>
     startOfWeek(new Date(), { weekStartsOn: 1 })
   );
@@ -495,6 +503,137 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
 
     return { totalPlanned, totalCooked, totalChanged, totalAteOut };
   }, [weekDays, getEntry]);
+
+  const displayUserName = userAvatarProfile?.name || partner1Name || activePerson || 'User';
+
+  const formatMealText = (val?: string): string => {
+    if (!val) return '';
+    return val === '##SKIP##' ? 'Skipped' : val;
+  };
+
+  const handleDownloadPdf = () => {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 14;
+    const contentWidth = pageWidth - margin * 2;
+    const exportNow = new Date();
+    const exportDateLabel = format(exportNow, 'dd MMM yyyy, h:mm a');
+
+    const accentRgb: [number, number, number] = [79, 70, 229];
+    const accentBorderRgb: [number, number, number] = [199, 210, 254];
+    const darkTextRgb: [number, number, number] = [30, 41, 59];
+    const mutedTextRgb: [number, number, number] = [100, 116, 139];
+
+    const startY = drawReportHeader(doc, {
+      title: 'Track My Day : Meal Tracker',
+      subtitle: 'Weekly Meal Schedule & Nutrition Report',
+      periodLabel: `Week of ${weekLabel}`,
+      exportDateLabel,
+      userName: displayUserName,
+      userAvatarProfile,
+      accentRgb,
+      accentBorderRgb,
+      margin,
+    });
+
+    // Weekly Summary KPI Strip
+    const kpiGap = 4;
+    const kpiW = (contentWidth - kpiGap * 3) / 4;
+    const kpiH = 15;
+    const kpis = [
+      {
+        label: 'TOTAL ITEMS',
+        value: String(weekStats.totalPlanned),
+        fill: [248, 250, 252] as [number, number, number],
+        border: [226, 232, 240] as [number, number, number],
+        valColor: darkTextRgb,
+      },
+      {
+        label: 'HOME COOKED',
+        value: String(weekStats.totalCooked),
+        fill: [240, 253, 244] as [number, number, number],
+        border: [187, 247, 208] as [number, number, number],
+        valColor: [21, 128, 61] as [number, number, number],
+      },
+      {
+        label: 'CHANGED MEALS',
+        value: String(weekStats.totalChanged),
+        fill: [255, 251, 235] as [number, number, number],
+        border: [253, 230, 138] as [number, number, number],
+        valColor: [180, 83, 9] as [number, number, number],
+      },
+      {
+        label: 'ATE OUT',
+        value: String(weekStats.totalAteOut),
+        fill: [250, 245, 255] as [number, number, number],
+        border: [233, 213, 255] as [number, number, number],
+        valColor: [126, 34, 206] as [number, number, number],
+      },
+    ];
+
+    kpis.forEach((kpi, idx) => {
+      const x = margin + idx * (kpiW + kpiGap);
+      doc.setFillColor(...kpi.fill);
+      doc.setDrawColor(...kpi.border);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(x, startY, kpiW, kpiH, 2.2, 2.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(...mutedTextRgb);
+      doc.text(kpi.label, x + kpiW / 2, startY + 5.2, { align: 'center' });
+      doc.setFontSize(12);
+      doc.setTextColor(...kpi.valColor);
+      doc.text(kpi.value, x + kpiW / 2, startY + 11.5, { align: 'center' });
+    });
+
+    const tableHead = [['Day', ...MEAL_COLUMNS.map((c) => c.label)]];
+    const tableBody = weekDays.map((day) => {
+      const dateStr = format(day, 'yyyy-MM-dd');
+      const dayCell = `${format(day, 'EEEE')}\n${format(day, 'MMM d')}`;
+      const mealCells = MEAL_COLUMNS.map((col) => {
+        const entry = getEntry(dateStr, col.key);
+        const plannedText = sanitizePdfText(formatMealText(entry.planned));
+        const actualText = sanitizePdfText(formatMealText(entry.actual));
+        if (!plannedText && !actualText) return '-';
+
+        const lines: string[] = [];
+        if (plannedText) lines.push(plannedText);
+        if (entry.status === 'cooked') lines.push('[Cooked]');
+        else if (entry.status === 'changed') lines.push(`Actual: ${actualText || 'Changed'}`);
+        else if (entry.status === 'ate-out') lines.push(`Ate Out: ${actualText || 'Restaurant'}`);
+        return lines.join('\n');
+      });
+      return [dayCell, ...mealCells];
+    });
+
+    autoTable(doc, {
+      startY: startY + kpiH + 6,
+      margin: { left: margin, right: margin },
+      head: tableHead,
+      body: tableBody,
+      theme: 'grid',
+      headStyles: {
+        fillColor: accentRgb,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 3,
+        valign: 'top',
+        textColor: darkTextRgb,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.25,
+      },
+      columnStyles: {
+        0: { cellWidth: 32, fontStyle: 'bold', fillColor: [248, 250, 252] },
+      },
+    });
+
+    drawReportFooters(doc, `Track My Day : Meal Tracker • Exported ${exportDateLabel}`, margin);
+    doc.save(`TrackMyDay_Meal_Report_${format(weekStart, 'yyyy-MM-dd')}.pdf`);
+  };
 
   const handleSave = () => {
     savePlan();
@@ -636,25 +775,27 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
 
       {/* PDF Report Export Modal */}
       {showPdfPreviewModal && (
-        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-2.5 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static">
-          {/* Action Control Bar (Hidden when printing) */}
-          <div className="w-full max-w-5xl bg-gray-900 text-white rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl print:hidden sticky top-2 z-50">
+        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-2.5 sm:p-4 overflow-y-auto">
+          {/* Action Control Bar */}
+          <div className="w-full max-w-5xl bg-gray-900 text-white rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl sticky top-2 z-50">
             <div className="flex items-center gap-2.5 sm:gap-3">
               <FileText className="w-5 h-5 text-indigo-400 shrink-0" />
               <div>
                 <h3 className="font-semibold text-xs sm:text-sm text-white">Meal Schedule Report Preview</h3>
-                <p className="text-[11px] sm:text-xs text-gray-400">{weekLabel}</p>
+                <p className="text-[11px] sm:text-xs text-gray-400">Week of {weekLabel}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3 ml-auto">
               <button
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-lg shadow-indigo-600/30 cursor-pointer"
+                type="button"
+                onClick={handleDownloadPdf}
+                className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-lg shadow-indigo-600/30 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Print / Save as PDF</span>
+                <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Download PDF</span>
               </button>
               <button
+                type="button"
                 onClick={() => setShowPdfPreviewModal(false)}
                 className="p-1.5 sm:p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
                 title="Close preview"
@@ -665,19 +806,58 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
           </div>
 
           {/* Printable Document Body */}
-          <div className="w-full max-w-5xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
-            {/* Report Document Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4 sm:pb-6">
-              <div>
-                <h1 className="text-lg sm:text-2xl font-bold text-gray-900 tracking-tight">Weekly Meal Schedule & Nutrition Report</h1>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Week of: <span className="text-gray-900 font-semibold">{weekLabel}</span></p>
-                <p className="text-xs text-gray-400 mt-0.5">Profile: {activePerson === 'partner1' ? partner1Name : activePerson === 'partner2' ? partner2Name : 'Both Partners'}</p>
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-semibold rounded-full border border-indigo-200">
-                  TrackMyDay Report
+          <div className="w-full max-w-5xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 text-gray-900">
+            {/* Report Header: Date of Export (Left) | Track My Day : Meal Tracker (Center) | User Name & Logo (Right) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-4 border-b-2 border-indigo-600 pb-4 sm:pb-5">
+              {/* Left: Date of Report Export */}
+              <div className="text-left">
+                <span className="text-[10px] text-gray-400 block font-bold uppercase tracking-wider">
+                  Date of Export
                 </span>
-                <p className="text-xs text-gray-400 mt-2">Generated on {format(new Date(), 'MMM d, yyyy')}</p>
+                <span className="text-xs sm:text-sm font-bold text-gray-800 block mt-0.5">
+                  {format(new Date(), 'dd MMM yyyy, h:mm a')}
+                </span>
+                <span className="text-[11px] font-semibold text-indigo-600 block mt-0.5">
+                  Week of {weekLabel}
+                </span>
+              </div>
+
+              {/* Center: Track My Day : Meal Tracker */}
+              <div className="text-left sm:text-center">
+                <h1 className="text-lg sm:text-xl font-black text-indigo-950 tracking-tight">
+                  Track My Day : Meal Tracker
+                </h1>
+                <span className="inline-block text-xs font-bold text-indigo-600 mt-0.5">
+                  Weekly Meal Schedule &amp; Nutrition Report
+                </span>
+              </div>
+
+              {/* Right: User Name & Logo */}
+              <div className="flex items-center sm:justify-end gap-2.5">
+                <div className="text-left sm:text-right order-2 sm:order-1">
+                  <span className="text-[10px] text-gray-400 block font-bold uppercase tracking-wider">
+                    User
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-gray-800 block">
+                    {displayUserName}
+                  </span>
+                </div>
+                <div
+                  className="order-1 sm:order-2 w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shadow-sm ring-2 ring-white border border-gray-200 flex-shrink-0 text-white font-bold text-sm"
+                  style={{ backgroundColor: userAvatarProfile?.bgColor || '#4F46E5' }}
+                >
+                  {userAvatarProfile?.avatarType === 'photo' && userAvatarProfile.photo ? (
+                    <img
+                      src={userAvatarProfile.photo}
+                      alt={displayUserName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : userAvatarProfile?.avatarType === 'emoji' && userAvatarProfile.emoji ? (
+                    <span className="text-lg leading-none">{userAvatarProfile.emoji}</span>
+                  ) : (
+                    <span>{(userAvatarProfile?.letter || displayUserName[0] || 'U').toUpperCase()}</span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -728,7 +908,7 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                             <td key={col.key} className="p-2.5 border-r border-gray-200 last:border-r-0 align-top">
                               {hasContent ? (
                                 <div className="space-y-1">
-                                  <div className="font-medium text-gray-900">{entry.planned || '—'}</div>
+                                  <div className="font-medium text-gray-900">{formatMealText(entry.planned) || '—'}</div>
                                   {entry.status === 'cooked' && (
                                     <span className="inline-block px-1.5 py-0.5 text-[10px] bg-green-100 text-green-800 rounded font-semibold border border-green-200">
                                       ✓ Cooked
@@ -736,12 +916,12 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                                   )}
                                   {entry.status === 'changed' && (
                                     <div className="text-[10px] bg-amber-50 text-amber-800 p-1 rounded border border-amber-200">
-                                      <span className="font-semibold">Actual:</span> {entry.actual || 'Changed'}
+                                      <span className="font-semibold">Actual:</span> {formatMealText(entry.actual) || 'Changed'}
                                     </div>
                                   )}
                                   {entry.status === 'ate-out' && (
                                     <div className="text-[10px] bg-purple-50 text-purple-800 p-1 rounded border border-purple-200">
-                                      <span className="font-semibold">Ate Out:</span> {entry.actual || 'Restaurant'}
+                                      <span className="font-semibold">Ate Out:</span> {formatMealText(entry.actual) || 'Restaurant'}
                                     </div>
                                   )}
                                 </div>

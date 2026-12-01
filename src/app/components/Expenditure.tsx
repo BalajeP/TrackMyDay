@@ -37,6 +37,13 @@ import TripExpense from './TripExpense';
 import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  UserAvatarProfile,
+  sanitizePdfText,
+  getLastAutoTableY,
+  drawReportHeader,
+  drawReportFooters,
+} from '../utils/pdfReport';
 
 type Person = 'partner1' | 'partner2' | 'both';
 type ExpenseTab = 'daily' | 'trip';
@@ -85,15 +92,6 @@ export function sortExpenseItems(items?: ExpenseItem[], order: 'asc' | 'desc' = 
     if (dateCompare !== 0) return dateCompare;
     return (b.id || '').localeCompare(a.id || '');
   });
-}
-
-export interface UserAvatarProfile {
-  name: string;
-  avatarType: 'photo' | 'emoji' | 'letter';
-  photo?: string;
-  emoji?: string;
-  letter: string;
-  bgColor: string;
 }
 
 interface Props {
@@ -1209,39 +1207,8 @@ export default function Expenditure({
 
   const displayUserName = userAvatarProfile?.name || partner1Name || activePerson || 'User';
 
-  const sanitizePdfText = (text: string): string => {
-    if (!text) return '';
-    return text
-      .replace(/₹/g, 'Rs. ')
-      .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  };
-
   const formatPdfCurrency = (amount: number): string =>
     `Rs. ${Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-  const hexToRgb = (hex?: string): [number, number, number] => {
-    const cleaned = (hex || '#4F46E5').replace('#', '').trim();
-    const fullHex =
-      cleaned.length === 3
-        ? cleaned
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : cleaned;
-    if (!/^[0-9a-fA-F]{6}$/.test(fullHex)) return [79, 70, 229];
-    return [
-      parseInt(fullHex.slice(0, 2), 16),
-      parseInt(fullHex.slice(2, 4), 16),
-      parseInt(fullHex.slice(4, 6), 16),
-    ];
-  };
-
-  const getLastAutoTableY = (doc: jsPDF, fallback: number): number => {
-    const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY;
-    return typeof finalY === 'number' ? finalY : fallback;
-  };
 
   // Generate clean standalone PDF report (Header: Date Left | Track My Day Center | User Logo & Name Right -> Expense Cards -> Detailed Details)
   const handleDownloadPdf = () => {
@@ -1259,95 +1226,23 @@ export default function Expenditure({
     const darkTextRgb: [number, number, number] = [30, 41, 59];
     const mutedTextRgb: [number, number, number] = [100, 116, 139];
 
-    // --- Top Report Header (Above the report) ---
-    // Top Accent Line
-    doc.setFillColor(...accentRgb);
-    doc.rect(0, 0, pageWidth, 3, 'F');
-
-    // Left: Date of Report Export & Filter Period
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...mutedTextRgb);
-    doc.text('EXPORTED ON', margin, 13);
-    doc.setFontSize(9);
-    doc.setTextColor(...darkTextRgb);
-    doc.text(exportDateLabel, margin, 18.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(...mutedTextRgb);
-    doc.text(sanitizePdfText(activePeriodLabel) || 'All Dates', margin, 24);
-
-    // Center: Track My Day + Report Type
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(30, 27, 75);
-    doc.text('Track My Day', pageWidth / 2, 17, { align: 'center' });
-    doc.setFontSize(9.5);
-    doc.setTextColor(...accentRgb);
-    doc.text(isCreditMode ? 'Credit Report' : 'Daily Expense Report', pageWidth / 2, 23.5, { align: 'center' });
-
-    // Right: User Logo + User Name
-    const logoRadius = 5;
-    const logoCenterX = pageWidth - margin - logoRadius;
-    const logoCenterY = 17.5;
-    let drewPhoto = false;
-    if (userAvatarProfile?.avatarType === 'photo' && userAvatarProfile.photo) {
-      try {
-        const imgFormat = userAvatarProfile.photo.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-        doc.addImage(
-          userAvatarProfile.photo,
-          imgFormat,
-          logoCenterX - logoRadius,
-          logoCenterY - logoRadius,
-          logoRadius * 2,
-          logoRadius * 2
-        );
-        doc.setDrawColor(...accentBorderRgb);
-        doc.setLineWidth(0.4);
-        doc.rect(
-          logoCenterX - logoRadius,
-          logoCenterY - logoRadius,
-          logoRadius * 2,
-          logoRadius * 2
-        );
-        drewPhoto = true;
-      } catch {
-        drewPhoto = false;
-      }
-    }
-    if (!drewPhoto) {
-      const avatarRgb = hexToRgb(userAvatarProfile?.bgColor);
-      doc.setFillColor(...avatarRgb);
-      doc.circle(logoCenterX, logoCenterY, logoRadius, 'F');
-      const initial =
-        (sanitizePdfText(userAvatarProfile?.letter || displayUserName[0] || 'U').slice(0, 1) || 'U').toUpperCase();
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(255, 255, 255);
-      doc.text(initial, logoCenterX, logoCenterY + 1.2, { align: 'center' });
-    }
-
-    const userTextRightX = logoCenterX - logoRadius - 3;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...mutedTextRgb);
-    doc.text('USER', userTextRightX, 14.5, { align: 'right' });
-    doc.setFontSize(9.5);
-    doc.setTextColor(...darkTextRgb);
-    doc.text(sanitizePdfText(displayUserName) || 'User', userTextRightX, 20.5, { align: 'right' });
-
-    // Divider Line Below Header
-    doc.setDrawColor(...accentBorderRgb);
-    doc.setLineWidth(0.6);
-    doc.line(margin, 29.5, pageWidth - margin, 29.5);
+    const kpiY = drawReportHeader(doc, {
+      title: 'Track My Day',
+      subtitle: isCreditMode ? 'Credit Report' : 'Daily Expense Report',
+      periodLabel: activePeriodLabel,
+      exportDateLabel,
+      userName: displayUserName,
+      userAvatarProfile,
+      accentRgb,
+      accentBorderRgb,
+      margin,
+    });
 
     // --- SECTION 1: Report Expense / Credit Cards Summary ---
     const totalEntriesCount = filteredExpenses.reduce(
       (sum, exp) => sum + getExpenseFilteredItems(exp).length,
       0
     );
-
-    const kpiY = 34;
     const kpiGap = 4;
     const kpiW = (contentWidth - kpiGap * 2) / 3;
     const kpiH = 16;
@@ -1566,24 +1461,11 @@ export default function Expenditure({
     }
 
     // --- Page Footers ---
-    const totalPages = doc.getNumberOfPages();
-    for (let pageIdx = 1; pageIdx <= totalPages; pageIdx++) {
-      doc.setPage(pageIdx);
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.3);
-      doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(...mutedTextRgb);
-      doc.text(
-        `Track My Day • ${isCreditMode ? 'Credit' : 'Daily Expense'} Report • Exported ${exportDateLabel}`,
-        margin,
-        pageHeight - 8.5
-      );
-      doc.text(`Page ${pageIdx} of ${totalPages}`, pageWidth - margin, pageHeight - 8.5, {
-        align: 'right',
-      });
-    }
+    drawReportFooters(
+      doc,
+      `Track My Day • ${isCreditMode ? 'Credit' : 'Daily Expense'} Report • Exported ${exportDateLabel}`,
+      margin
+    );
 
     const fileTypeSlug = isCreditMode ? 'Credit' : 'Expense';
     doc.save(`TrackMyDay_${fileTypeSlug}_Report_${format(exportNow, 'yyyy-MM-dd')}.pdf`);
