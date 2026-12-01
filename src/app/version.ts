@@ -1,2 +1,2 @@
-export const APP_VERSION = '9.0.0';
-export const APP_RELEASE_NAME = 'TrackMyDay v9.0.0 Enterprise';
+export const APP_VERSION = '10.0.0';
+export const APP_RELEASE_NAME = 'TrackMyDay v10.0.0 Enterprise';

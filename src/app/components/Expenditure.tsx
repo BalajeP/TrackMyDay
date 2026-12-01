@@ -29,6 +29,9 @@ import {
   Divide,
   Users,
   Calculator,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Wallet,
 } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
@@ -37,6 +40,7 @@ import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO } from 'date
 
 type Person = 'partner1' | 'partner2' | 'both';
 type ExpenseTab = 'daily' | 'trip';
+type DailySubTab = 'debit' | 'credit';
 type DateFilterType = 'today' | 'this_week' | 'this_month' | 'this_year' | 'custom';
 type CardSortOption = 'custom' | 'a-z' | 'z-a' | 'amount-desc' | 'amount-asc';
 
@@ -108,11 +112,29 @@ const DEFAULT_CATEGORIES = [
   'Other',
 ];
 
+const DEFAULT_CREDIT_CATEGORIES = [
+  'Salary',
+  'Freelance',
+  'Business',
+  'Refund',
+  'Cashback',
+  'Bonus',
+  'Interest',
+  'Dividend',
+  'Gift',
+  'Other',
+];
+
 const EMOJI_CATEGORIES = [
   {
     name: 'Food & Drinks',
     icon: '🍔',
     emojis: ['🍔', '🍕', '☕', '🍱', '🛒', '💊', '🥤', '🍰', '🍦', '🍎', '🍣', '🍩', '🥗', '🍲'],
+  },
+  {
+    name: 'Income & Finance',
+    icon: '💰',
+    emojis: ['💰', '🏦', '🪙', '💼', '📈', '💎', '🤝', '🧾', '🏆', '💵', '💳', '🎁'],
   },
   {
     name: 'Vehicles & Travel',
@@ -159,11 +181,29 @@ const CHART_COLORS = [
   '#3B82F6', // Blue
 ];
 
+const CREDIT_CHART_COLORS = [
+  '#10B981', // Emerald
+  '#14B8A6', // Teal
+  '#06B6D4', // Cyan
+  '#6366F1', // Indigo
+  '#3B82F6', // Blue
+  '#8B5CF6', // Purple
+  '#F59E0B', // Amber
+  '#84CC16', // Lime
+  '#EC4899', // Pink
+  '#0EA5E9', // Sky
+];
+
 const currentYearNum = new Date().getFullYear();
 const YEARS = Array.from({ length: 7 }, (_, i) => (currentYearNum - 3 + i).toString());
 
-const getEmojiForCategoryOrTitle = (text: string): string => {
+const getEmojiForCategoryOrTitle = (text: string, isCredit = false): string => {
   const t = text.toLowerCase();
+  if (t.includes('salary') || t.includes('wage') || t.includes('income') || t.includes('bonus') || t.includes('paycheck')) return '💰';
+  if (t.includes('bank') || t.includes('interest') || t.includes('dividend') || t.includes('stock') || t.includes('invest') || t.includes('mutual')) return '🏦';
+  if (t.includes('refund') || t.includes('cashback') || t.includes('reward') || t.includes('reimburse')) return '🪙';
+  if (t.includes('freelance') || t.includes('client') || t.includes('business') || t.includes('project')) return '💼';
+  if (t.includes('gift')) return '🎁';
   if (t.includes('zomato') || t.includes('food') || t.includes('dinner') || t.includes('lunch') || t.includes('pizza') || t.includes('burger') || t.includes('coffee')) return '🍔';
   if (t.includes('zepto') || t.includes('grocer') || t.includes('milk') || t.includes('market') || t.includes('blinkit') || t.includes('instamart')) return '🛒';
   if (t.includes('med') || t.includes('pharma') || t.includes('doctor') || t.includes('hospital') || t.includes('tablet')) return '💊';
@@ -171,7 +211,7 @@ const getEmojiForCategoryOrTitle = (text: string): string => {
   if (t.includes('shop') || t.includes('dress') || t.includes('clothes') || t.includes('amazon') || t.includes('flipkart')) return '🛍️';
   if (t.includes('util') || t.includes('electric') || t.includes('water') || t.includes('gas') || t.includes('bill')) return '⚡';
   if (t.includes('movie') || t.includes('cinema') || t.includes('game') || t.includes('play')) return '🎬';
-  return '💵';
+  return isCredit ? '💰' : '💵';
 };
 
 export default function Expenditure({
@@ -187,6 +227,8 @@ export default function Expenditure({
   const [expenseTab, setExpenseTab] = useState<ExpenseTab>(() => {
     return isMainAdmin === false ? 'trip' : 'daily';
   });
+  const [dailySubTab, setDailySubTab] = useState<DailySubTab>('debit');
+  const isCreditMode = dailySubTab === 'credit';
 
   useEffect(() => {
     if (isMainAdmin === false) {
@@ -201,7 +243,7 @@ export default function Expenditure({
     onConfirm: () => void;
   } | null>(null);
 
-  // Supabase State
+  // Supabase State: Debit (Existing Daily Expenses)
   const [expenses, setExpenses, saveExpenses, hasUnsavedExpenses] = useSupabasePersistedState<
     Expense[]
   >('expenses', [], [], accessToken);
@@ -213,6 +255,24 @@ export default function Expenditure({
       accessToken
     );
 
+  // Supabase State: Credit (Daily Credits / Income)
+  const [credits, setCredits, saveCredits, hasUnsavedCredits] = useSupabasePersistedState<
+    Expense[]
+  >('credits', [], [], accessToken);
+  const [creditCategories, setCreditCategories, saveCreditCategories, hasUnsavedCreditCategories] =
+    useSupabasePersistedState<string[]>(
+      'credits_custom_categories',
+      DEFAULT_CREDIT_CATEGORIES,
+      DEFAULT_CREDIT_CATEGORIES,
+      accessToken
+    );
+
+  // Active dataset pointers based on Debit vs Credit subtopic
+  const activeItemsList = isCreditMode ? credits : expenses;
+  const setActiveItemsList = isCreditMode ? setCredits : setExpenses;
+  const activeCategoriesList = isCreditMode ? creditCategories : categories;
+  const setActiveCategoriesList = isCreditMode ? setCreditCategories : setCategories;
+
   const [showSaved, setShowSaved] = useState(false);
 
   // Date Navigation State
@@ -220,8 +280,11 @@ export default function Expenditure({
   const [selectedMonth, setSelectedMonth] = useState<string>(format(new Date(), 'MM'));
   const [selectedYear, setSelectedYear] = useState<string>(format(new Date(), 'yyyy'));
 
-  // Multi-Select Category Filter State
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  // Multi-Select Category Filter State (separate selections for Debit and Credit)
+  const [selectedDebitCategories, setSelectedDebitCategories] = useState<string[]>([]);
+  const [selectedCreditCategories, setSelectedCreditCategories] = useState<string[]>([]);
+  const selectedCategories = isCreditMode ? selectedCreditCategories : selectedDebitCategories;
+  const setSelectedCategories = isCreditMode ? setSelectedCreditCategories : setSelectedDebitCategories;
   const [showCategoryDropdown, setShowCategoryDropdown] = useState<boolean>(false);
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -468,7 +531,7 @@ export default function Expenditure({
     selectedCols: string[],
     totalAmount: number
   ) => {
-    const expense = expenses.find((e) => e.id === expenseId);
+    const expense = activeItemsList.find((e) => e.id === expenseId);
     if (!expense || !expense.customColumns || expense.customColumns.length === 0) return;
 
     const allCols = expense.customColumns;
@@ -560,12 +623,12 @@ export default function Expenditure({
   const [selectedIcon, setSelectedIcon] = useState<string>('🍔');
   const [activeEmojiTab, setActiveEmojiTab] = useState<number>(0);
 
-  // Check if entered description matches an existing expense card
+  // Check if entered description matches an existing card in active subtopic (Debit or Credit)
   const isDuplicateTitle = useMemo(() => {
     const trimmed = newDescription.trim().toLowerCase();
     if (!trimmed) return false;
-    return expenses.some((exp) => exp.description.trim().toLowerCase() === trimmed);
-  }, [newDescription, expenses]);
+    return activeItemsList.some((exp) => exp.description.trim().toLowerCase() === trimmed);
+  }, [newDescription, activeItemsList]);
 
   // Trip Expense State
   const [hasUnsavedTrip, setHasUnsavedTrip] = useState(false);
@@ -577,12 +640,18 @@ export default function Expenditure({
   }, []);
 
   const hasUnsavedChanges =
-    hasUnsavedExpenses || hasUnsavedCategories || hasUnsavedTrip;
+    hasUnsavedExpenses ||
+    hasUnsavedCategories ||
+    hasUnsavedCredits ||
+    hasUnsavedCreditCategories ||
+    hasUnsavedTrip;
 
   useEffect(() => {
     onUnsavedChanges?.(hasUnsavedChanges, () => {
       saveExpenses();
       saveCategories();
+      saveCredits();
+      saveCreditCategories();
       saveTripRef.current();
     });
   }, [hasUnsavedChanges]);
@@ -590,29 +659,48 @@ export default function Expenditure({
   const handleSave = () => {
     saveExpenses();
     saveCategories();
+    saveCredits();
+    saveCreditCategories();
     saveTripRef.current();
     setShowSaved(true);
     setTimeout(() => setShowSaved(false), 2000);
   };
 
-  // Debounced auto-save effect for daily expenses and categories
+  // Debounced auto-save effect for daily expenses (debit + credit) and categories
   useEffect(() => {
-    if (!hasUnsavedExpenses && !hasUnsavedCategories) return;
+    if (
+      !hasUnsavedExpenses &&
+      !hasUnsavedCategories &&
+      !hasUnsavedCredits &&
+      !hasUnsavedCreditCategories
+    )
+      return;
 
     const timer = setTimeout(() => {
       saveExpenses();
       saveCategories();
+      saveCredits();
+      saveCreditCategories();
       setShowSaved(true);
       setTimeout(() => setShowSaved(false), 2000);
     }, 600);
 
     return () => clearTimeout(timer);
-  }, [hasUnsavedExpenses, hasUnsavedCategories, saveExpenses, saveCategories]);
+  }, [
+    hasUnsavedExpenses,
+    hasUnsavedCategories,
+    hasUnsavedCredits,
+    hasUnsavedCreditCategories,
+    saveExpenses,
+    saveCategories,
+    saveCredits,
+    saveCreditCategories,
+  ]);
 
   // Partner Filter
   const partnerExpenses = useMemo(() => {
-    return expenses.filter((e) => e.person === activePerson);
-  }, [expenses, activePerson]);
+    return activeItemsList.filter((e) => e.person === activePerson);
+  }, [activeItemsList, activePerson]);
 
   // Date Filter matching helper function
   const isDateMatchPeriod = useCallback(
@@ -807,6 +895,7 @@ export default function Expenditure({
     const radius = 65;
     const circumference = 2 * Math.PI * radius; // ~408.4
     let accumulatedOffset = 0;
+    const palette = isCreditMode ? CREDIT_CHART_COLORS : CHART_COLORS;
 
     return entries.map(([category, amount], idx) => {
       const percentage = totalSpentAll > 0 ? (amount / totalSpentAll) * 100 : 0;
@@ -819,12 +908,27 @@ export default function Expenditure({
         category,
         amount,
         percentage,
-        color: CHART_COLORS[idx % CHART_COLORS.length],
+        color: palette[idx % palette.length],
         strokeDasharray,
         strokeDashoffset,
       };
     });
-  }, [categoryTotals, totalSpentAll]);
+  }, [categoryTotals, totalSpentAll, isCreditMode]);
+
+  // Period Totals for Debit vs Credit Summary Switcher
+  const debitPeriodTotal = useMemo(() => {
+    return expenses
+      .filter((e) => e.person === activePerson)
+      .reduce((sum, exp) => sum + getExpenseTotal(exp), 0);
+  }, [expenses, activePerson, getExpenseTotal]);
+
+  const creditPeriodTotal = useMemo(() => {
+    return credits
+      .filter((e) => e.person === activePerson)
+      .reduce((sum, exp) => sum + getExpenseTotal(exp), 0);
+  }, [credits, activePerson, getExpenseTotal]);
+
+  const netPeriodBalance = creditPeriodTotal - debitPeriodTotal;
 
   // Toggle Category Filter (Multi-select)
   const toggleCategoryFilter = (cat: string) => {
@@ -837,18 +941,40 @@ export default function Expenditure({
     }
   };
 
+  // Switch between Debit and Credit cleanly
+  const switchDailySubTab = (tab: DailySubTab) => {
+    if (tab === dailySubTab) return;
+    setDailySubTab(tab);
+    setSelectedExpenseDetailId(null);
+    setShowAddModal(false);
+    setShowAddEntryModal(false);
+    setShowAddColumnModal(false);
+    setEditingExpense(null);
+    setEditingItem(null);
+    setHoveredCategory(null);
+    setShowCategoryDropdown(false);
+    setCategorySearch('');
+    setNewCategoryInput('');
+    setEditingCategory(null);
+    setConfirmCardDeleteInModal(false);
+    setConfirmColumnDeleteInModal(null);
+    setConfirmItemDeleteInModal(null);
+    setDailySpenderPicker(null);
+    setDailySplitPopover(null);
+  };
+
   // Category Filter items search
   const filteredCategoryList = useMemo(() => {
-    if (!categorySearch.trim()) return categories;
+    if (!categorySearch.trim()) return activeCategoriesList;
     const q = categorySearch.toLowerCase();
-    return categories.filter((cat) => cat.toLowerCase().includes(q));
-  }, [categories, categorySearch]);
+    return activeCategoriesList.filter((cat) => cat.toLowerCase().includes(q));
+  }, [activeCategoriesList, categorySearch]);
 
   // Handlers for Categories/Filters with Delete Confirmation Prompt
   const handleAddCategory = () => {
     const cat = newCategoryInput.trim();
-    if (cat && !categories.includes(cat)) {
-      setCategories([...categories, cat]);
+    if (cat && !activeCategoriesList.includes(cat)) {
+      setActiveCategoriesList([...activeCategoriesList, cat]);
       setNewCategoryInput('');
     }
   };
@@ -858,7 +984,7 @@ export default function Expenditure({
       title: 'Delete Category Menu Item',
       message: `Are you sure you want to delete the "${cat}" category menu item?`,
       onConfirm: () => {
-        setCategories(categories.filter((c) => c !== cat));
+        setActiveCategoriesList((prev) => prev.filter((c) => c !== cat));
         setSelectedCategories((prev) => prev.filter((c) => c !== cat));
         setConfirmDialog(null);
       },
@@ -873,9 +999,11 @@ export default function Expenditure({
     if (!editingCategory) return;
     const trimmed = editingCategory.text.trim();
     if (trimmed && trimmed !== editingCategory.original) {
-      setCategories(categories.map((c) => (c === editingCategory.original ? trimmed : c)));
-      setExpenses(
-        expenses.map((e) =>
+      setActiveCategoriesList(
+        activeCategoriesList.map((c) => (c === editingCategory.original ? trimmed : c))
+      );
+      setActiveItemsList(
+        activeItemsList.map((e) =>
           e.category === editingCategory.original ? { ...e, category: trimmed } : e
         )
       );
@@ -891,8 +1019,8 @@ export default function Expenditure({
     const col = newColumnName.trim();
     if (!col) return;
 
-    setExpenses(
-      expenses.map((exp) => {
+    setActiveItemsList(
+      activeItemsList.map((exp) => {
         if (exp.id === expenseId) {
           const currentCols = exp.customColumns || [];
           if (!currentCols.includes(col)) {
@@ -911,8 +1039,8 @@ export default function Expenditure({
     if (!editingColumn) return;
     const trimmed = editingColumn.text.trim();
     if (trimmed && trimmed !== editingColumn.original) {
-      setExpenses(
-        expenses.map((exp) => {
+      setActiveItemsList(
+        activeItemsList.map((exp) => {
           if (exp.id === expenseId) {
             const updatedCols = (exp.customColumns || []).map((c) =>
               c === editingColumn.original ? trimmed : c
@@ -936,8 +1064,8 @@ export default function Expenditure({
   };
 
   const executeRemoveCustomColumn = (expenseId: string, columnName: string) => {
-    setExpenses(
-      expenses.map((exp) => {
+    setActiveItemsList(
+      activeItemsList.map((exp) => {
         if (exp.id === expenseId) {
           const updatedCols = (exp.customColumns || []).filter((c) => c !== columnName);
           const updatedItems = (exp.items || []).map((item) => {
@@ -959,28 +1087,30 @@ export default function Expenditure({
   // Title Handler
   const handleTitleChange = (val: string) => {
     setNewDescription(val);
-    const suggestedEmoji = getEmojiForCategoryOrTitle(val);
-    if (suggestedEmoji !== '💵') {
+    const defaultFallback = isCreditMode ? '💰' : '💵';
+    const suggestedEmoji = getEmojiForCategoryOrTitle(val, isCreditMode);
+    if (suggestedEmoji !== defaultFallback) {
       setSelectedIcon(suggestedEmoji);
     }
   };
 
   const handleOpenAddModal = () => {
     setNewDescription('');
-    setSelectedIcon('🍔');
+    setSelectedIcon(isCreditMode ? '💰' : '🍔');
+    setActiveEmojiTab(isCreditMode ? 1 : 0);
     setShowAddModal(true);
   };
 
-  // Handlers for Add Expense Card
+  // Handlers for Add Card (Common for Debit & Credit)
   const handleCreateExpense = () => {
     const title = newDescription.trim();
     if (!title || isDuplicateTitle) return;
 
-    const matchedCat = categories.find((c) => c.toLowerCase() === title.toLowerCase());
+    const matchedCat = activeCategoriesList.find((c) => c.toLowerCase() === title.toLowerCase());
     const finalCat = matchedCat || title;
 
-    if (!categories.map((c) => c.toLowerCase()).includes(title.toLowerCase())) {
-      setCategories([...categories, title]);
+    if (!activeCategoriesList.map((c) => c.toLowerCase()).includes(title.toLowerCase())) {
+      setActiveCategoriesList([...activeCategoriesList, title]);
     }
 
     const created: Expense = {
@@ -996,7 +1126,7 @@ export default function Expenditure({
       updatedAt: new Date().toISOString(),
     };
 
-    setExpenses([created, ...expenses]);
+    setActiveItemsList([created, ...activeItemsList]);
     setNewDescription('');
     setShowAddModal(false);
     // Open detail view for newly created card
@@ -1004,7 +1134,7 @@ export default function Expenditure({
     setShowAddEntryModal(true);
   };
 
-  // Line Item Handlers inside Expense Card
+  // Line Item Handlers inside Card
   const handleAddLineItem = (expenseId: string) => {
     const form = itemForms[expenseId] || {
       date: format(new Date(), 'yyyy-MM-dd'),
@@ -1023,8 +1153,8 @@ export default function Expenditure({
       customValues: form.customValues || {},
     };
 
-    setExpenses(
-      expenses.map((exp) => {
+    setActiveItemsList(
+      activeItemsList.map((exp) => {
         if (exp.id === expenseId) {
           const updatedItems = sortExpenseItems([...(exp.items || []), newItem]);
           const newTotal = updatedItems.reduce((sum, i) => sum + i.amount, 0);
@@ -1054,8 +1184,8 @@ export default function Expenditure({
   };
 
   const executeDeleteLineItem = (expenseId: string, itemId: string) => {
-    setExpenses(
-      expenses.map((exp) => {
+    setActiveItemsList(
+      activeItemsList.map((exp) => {
         if (exp.id === expenseId) {
           const updatedItems = sortExpenseItems((exp.items || []).filter((i) => i.id !== itemId));
           const newTotal = updatedItems.reduce((sum, i) => sum + i.amount, 0);
@@ -1075,8 +1205,8 @@ export default function Expenditure({
   const handleSaveEditItem = () => {
     if (!editingItem) return;
 
-    setExpenses(
-      expenses.map((exp) => {
+    setActiveItemsList(
+      activeItemsList.map((exp) => {
         if (exp.id === editingItem.expenseId) {
           const updatedItems = sortExpenseItems(
             (exp.items || []).map((i) =>
@@ -1102,11 +1232,12 @@ export default function Expenditure({
   };
 
   const promptOutsideDeleteExpense = (expense: Expense) => {
+    const cardLabel = isCreditMode ? 'Credit Card' : 'Expense Card';
     setConfirmDialog({
-      title: 'Delete Expense Card',
-      message: `Are you sure you want to delete the "${expense.description}" expense card?`,
+      title: `Delete ${cardLabel}`,
+      message: `Are you sure you want to delete the "${expense.description}" ${cardLabel.toLowerCase()}?`,
       onConfirm: () => {
-        setExpenses(expenses.filter((e) => e.id !== expense.id));
+        setActiveItemsList((prev) => prev.filter((e) => e.id !== expense.id));
         setConfirmDialog(null);
         if (selectedExpenseDetailId === expense.id) {
           setSelectedExpenseDetailId(null);
@@ -1115,12 +1246,12 @@ export default function Expenditure({
     });
   };
 
-  // Expense Title & Icon Editing Handlers
+  // Card Title & Icon Editing Handlers
   const handleStartEditExpense = (expense: Expense) => {
     setEditingExpense({
       id: expense.id,
       description: expense.description,
-      icon: expense.icon || '🍔',
+      icon: expense.icon || (isCreditMode ? '💰' : '🍔'),
     });
     setShowEditIconPicker(false);
   };
@@ -1130,13 +1261,13 @@ export default function Expenditure({
     const trimmed = editingExpense.description.trim();
     if (!trimmed) return;
 
-    setExpenses(
-      expenses.map((e) =>
+    setActiveItemsList(
+      activeItemsList.map((e) =>
         e.id === editingExpense.id
           ? {
               ...e,
               description: trimmed,
-              icon: editingExpense.icon || '🍔',
+              icon: editingExpense.icon || (isCreditMode ? '💰' : '🍔'),
               updatedAt: new Date().toISOString(),
             }
           : e
@@ -1149,8 +1280,8 @@ export default function Expenditure({
   // Find currently active detail card object for Modal
   const activeDetailExpense = useMemo(() => {
     if (!selectedExpenseDetailId) return null;
-    return expenses.find((e) => e.id === selectedExpenseDetailId) || null;
-  }, [expenses, selectedExpenseDetailId]);
+    return activeItemsList.find((e) => e.id === selectedExpenseDetailId) || null;
+  }, [activeItemsList, selectedExpenseDetailId]);
 
   // Handle PDF Export / Print Trigger
   const handlePrintPdf = () => {
@@ -1163,6 +1294,14 @@ export default function Expenditure({
     if (dateFilterType === 'this_month') return `This Month (${format(new Date(), 'MMMM yyyy')})`;
     if (dateFilterType === 'this_year') return `This Year (${format(new Date(), 'yyyy')})`;
     return `Custom Period (${MONTHS.find((m) => m.value === selectedMonth)?.label} ${selectedYear})`;
+  }, [dateFilterType, selectedMonth, selectedYear]);
+
+  const activePeriodShortLabel = useMemo(() => {
+    if (dateFilterType === 'today') return 'Today';
+    if (dateFilterType === 'this_week') return 'This Week';
+    if (dateFilterType === 'this_month') return format(new Date(), 'MMM yyyy');
+    if (dateFilterType === 'this_year') return format(new Date(), 'yyyy');
+    return `${MONTHS.find((m) => m.value === selectedMonth)?.label?.slice(0, 3)} ${selectedYear}`;
   }, [dateFilterType, selectedMonth, selectedYear]);
 
   return (
@@ -1215,6 +1354,72 @@ export default function Expenditure({
 
       {/* Daily Expenses View */}
       <div className={expenseTab === 'daily' && isMainAdmin !== false ? 'space-y-6' : 'hidden'}>
+        {/* Daily Expense Subtopics: Debit & Credit */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-gray-800 p-2.5 sm:p-3 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xs">
+          <div className="flex items-center p-1 bg-gray-100/80 dark:bg-gray-900/70 rounded-xl border border-gray-200/60 dark:border-gray-700 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => switchDailySubTab('debit')}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                dailySubTab === 'debit'
+                  ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-sm ring-1 ring-indigo-200 dark:ring-indigo-800'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+              }`}
+            >
+              <ArrowUpRight className={`w-4 h-4 shrink-0 ${dailySubTab === 'debit' ? 'text-rose-500' : ''}`} />
+              <span>Debit</span>
+              <span
+                className={`text-[10px] sm:text-[11px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                  dailySubTab === 'debit'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                    : 'bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                ₹{debitPeriodTotal.toFixed(0)}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchDailySubTab('credit')}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                dailySubTab === 'credit'
+                  ? 'bg-white dark:bg-gray-800 text-emerald-600 dark:text-emerald-400 shadow-sm ring-1 ring-emerald-200 dark:ring-emerald-800'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+              }`}
+            >
+              <ArrowDownLeft className={`w-4 h-4 shrink-0 ${dailySubTab === 'credit' ? 'text-emerald-500' : ''}`} />
+              <span>Credit</span>
+              <span
+                className={`text-[10px] sm:text-[11px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                  dailySubTab === 'credit'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                ₹{creditPeriodTotal.toFixed(0)}
+              </span>
+            </button>
+          </div>
+
+          {/* Net Balance Pill for Selected Period */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200/70 dark:border-gray-700 text-xs">
+            <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 font-semibold">
+              <Wallet className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
+              <span>Net ({activePeriodShortLabel}):</span>
+            </div>
+            <span
+              className={`font-extrabold ${
+                netPeriodBalance >= 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {netPeriodBalance >= 0 ? '+' : '-'}₹{Math.abs(netPeriodBalance).toFixed(2)}
+            </span>
+          </div>
+        </div>
+
         {/* Date & Time Navigation Bar (Today, Weekly, Monthly, Yearly) */}
         <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-700 pb-3">
@@ -1317,7 +1522,7 @@ export default function Expenditure({
 
                 {/* Category Menu Items Dropdown Panel */}
                 {showCategoryDropdown && (
-                  <div className="absolute right-0 mt-1.5 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-30 overflow-hidden space-y-2">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-72 max-w-[calc(100vw-2.5rem)] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-30 overflow-hidden space-y-2">
                     {/* Header */}
                     <div className="p-2.5 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50 dark:bg-gray-900/80">
                       <span className="text-xs font-bold text-gray-700 dark:text-gray-200">Category Menu Items</span>
@@ -1355,7 +1560,7 @@ export default function Expenditure({
                     <div className="px-2.5 flex gap-1.5">
                       <input
                         type="text"
-                        placeholder="Add menu item (e.g. Zomato)..."
+                        placeholder={isCreditMode ? 'Add menu item (e.g. Salary)...' : 'Add menu item (e.g. Zomato)...'}
                         value={newCategoryInput}
                         onChange={(e) => setNewCategoryInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
@@ -1626,9 +1831,9 @@ export default function Expenditure({
                 ) : (
                   <>
                     <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Total Spent
+                      {isCreditMode ? 'Total Credit' : 'Total Spent'}
                     </span>
-                    <span className="text-base font-extrabold text-gray-900 dark:text-gray-100">
+                    <span className={`text-base font-extrabold ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-gray-100'}`}>
                       ₹{totalSpentAll.toFixed(2)}
                     </span>
                   </>
@@ -1640,18 +1845,24 @@ export default function Expenditure({
             <div className="flex-1 w-full min-w-0 pr-12 sm:pr-14">
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-2 mb-3">
                 <h4 className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <PieChart className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Category Expenses Breakdown</span>
+                  <PieChart className={`w-4 h-4 ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                  <span>{isCreditMode ? 'Category Credit Breakdown' : 'Category Expenses Breakdown'}</span>
                 </h4>
 
-                <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-full">
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  isCreditMode
+                    ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60'
+                    : 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60'
+                }`}>
                   ₹{totalSpentAll.toFixed(2)}
                 </span>
               </div>
 
               {chartSegments.length === 0 ? (
                 <p className="text-xs text-gray-400 dark:text-gray-500 italic py-4 text-center">
-                  No expense data available for this period.
+                  {isCreditMode
+                    ? 'No credit data available for this period.'
+                    : 'No expense data available for this period.'}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-36 overflow-y-auto pr-1">
@@ -1693,27 +1904,41 @@ export default function Expenditure({
             </div>
           </div>
 
-          {/* Add Expense Card Box (1 col) - Placed side-by-side with Dashboard */}
+          {/* Add Card Box (1 col) - Common with user customisation for Debit & Credit */}
           <button
             onClick={handleOpenAddModal}
-            className="lg:col-span-1 min-h-[170px] bg-gradient-to-br from-indigo-50/80 to-purple-50/80 dark:from-gray-800 dark:to-gray-800/80 hover:from-indigo-100 hover:to-purple-100 dark:hover:from-gray-750 dark:hover:to-gray-750 border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col items-center justify-center text-center group cursor-pointer"
+            className={`lg:col-span-1 min-h-[170px] border-2 border-dashed rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col items-center justify-center text-center group cursor-pointer ${
+              isCreditMode
+                ? 'bg-gradient-to-br from-emerald-50/80 to-teal-50/80 dark:from-gray-800 dark:to-gray-800/80 hover:from-emerald-100 hover:to-teal-100 dark:hover:from-gray-750 dark:hover:to-gray-750 border-emerald-300 dark:border-emerald-700'
+                : 'bg-gradient-to-br from-indigo-50/80 to-purple-50/80 dark:from-gray-800 dark:to-gray-800/80 hover:from-indigo-100 hover:to-purple-100 dark:hover:from-gray-750 dark:hover:to-gray-750 border-indigo-300 dark:border-indigo-700'
+            }`}
           >
-            <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform mb-2">
+            <div className={`w-12 h-12 rounded-full text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform mb-2 ${
+              isCreditMode ? 'bg-emerald-600' : 'bg-indigo-600'
+            }`}>
               <Plus className="w-6 h-6" />
             </div>
-            <span className="text-sm font-bold text-indigo-950 dark:text-indigo-200">Add Expense Card</span>
-            <span className="text-[11px] text-indigo-600/80 dark:text-indigo-400/80 font-medium mt-0.5">
+            <span className={`text-sm font-bold ${isCreditMode ? 'text-emerald-950 dark:text-emerald-200' : 'text-indigo-950 dark:text-indigo-200'}`}>
+              {isCreditMode ? 'Add Credit Card' : 'Add Expense Card'}
+            </span>
+            <span className={`text-[11px] font-medium mt-0.5 ${isCreditMode ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-indigo-600/80 dark:text-indigo-400/80'}`}>
               Click to add new
             </span>
           </button>
         </div>
 
-        {/* Overview Box Grid Section: Saved Expense Cards (4 in a row) */}
+        {/* Overview Box Grid Section: Saved Cards (4 in a row) */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wide flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Expense Cards ({sortedFilteredExpenses.length})</span>
+              {isCreditMode ? (
+                <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Receipt className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              )}
+              <span>
+                {isCreditMode ? 'Credit Cards' : 'Expense Cards'} ({sortedFilteredExpenses.length})
+              </span>
             </h3>
 
             {/* Sorting Dropdown Control Bar */}
@@ -1731,8 +1956,12 @@ export default function Expenditure({
                   <option value="custom" className="dark:bg-gray-900 dark:text-white">Default / Custom Drag Order</option>
                   <option value="a-z" className="dark:bg-gray-900 dark:text-white">A to Z (Name)</option>
                   <option value="z-a" className="dark:bg-gray-900 dark:text-white">Z to A (Name)</option>
-                  <option value="amount-desc" className="dark:bg-gray-900 dark:text-white">High Money Spent → Low Money Spent</option>
-                  <option value="amount-asc" className="dark:bg-gray-900 dark:text-white">Low Money Spent → High Money Spent</option>
+                  <option value="amount-desc" className="dark:bg-gray-900 dark:text-white">
+                    {isCreditMode ? 'High Credit → Low Credit' : 'High Money Spent → Low Money Spent'}
+                  </option>
+                  <option value="amount-asc" className="dark:bg-gray-900 dark:text-white">
+                    {isCreditMode ? 'Low Credit → High Credit' : 'Low Money Spent → High Money Spent'}
+                  </option>
                 </select>
               </div>
 
@@ -1766,13 +1995,13 @@ export default function Expenditure({
                     }}
                     onDrop={() => {
                       if (draggedExpenseId && draggedExpenseId !== expense.id) {
-                        const draggedIdx = expenses.findIndex((e) => e.id === draggedExpenseId);
-                        const targetIdx = expenses.findIndex((e) => e.id === expense.id);
+                        const draggedIdx = activeItemsList.findIndex((e) => e.id === draggedExpenseId);
+                        const targetIdx = activeItemsList.findIndex((e) => e.id === expense.id);
                         if (draggedIdx !== -1 && targetIdx !== -1) {
-                          const newExpenses = [...expenses];
-                          const [removed] = newExpenses.splice(draggedIdx, 1);
-                          newExpenses.splice(targetIdx, 0, removed);
-                          setExpenses(newExpenses);
+                          const newList = [...activeItemsList];
+                          const [removed] = newList.splice(draggedIdx, 1);
+                          newList.splice(targetIdx, 0, removed);
+                          setActiveItemsList(newList);
                         }
                       }
                       setDraggedExpenseId(null);
@@ -1944,7 +2173,13 @@ export default function Expenditure({
                           >
                             {expense.description}
                           </h4>
-                          <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400 block mt-0.5">
+                          <span
+                            className={`text-base font-extrabold block mt-0.5 ${
+                              isCreditMode
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-indigo-600 dark:text-indigo-400'
+                            }`}
+                          >
                             ₹{totalSpent.toFixed(2)}
                           </span>
                         </div>
@@ -2214,17 +2449,17 @@ export default function Expenditure({
             {/* In-Modal Card Deletion Prompt (Prompted INSIDE detailed view itself!) */}
             {confirmCardDeleteInModal && (
               <div className="p-3.5 bg-red-50 border-b border-red-200 flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-1 duration-150">
-                <div className="flex items-center gap-2 text-red-800 font-semibold text-xs">
+                <div className="flex items-center gap-2 text-red-800 dark:text-red-200 font-semibold text-xs">
                   <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
                   <span>
-                    Delete the entire "{activeDetailExpense.description}" expense card and all its entries?
+                    Delete the entire "{activeDetailExpense.description}" {isCreditMode ? 'credit' : 'expense'} card and all its entries?
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      setExpenses(expenses.filter((e) => e.id !== activeDetailExpense.id));
+                      setActiveItemsList((prev) => prev.filter((e) => e.id !== activeDetailExpense.id));
                       setSelectedExpenseDetailId(null);
                       setConfirmCardDeleteInModal(false);
                     }}
@@ -2885,12 +3120,12 @@ export default function Expenditure({
               </div>
             </div>
 
-            {/* Modal Footer: Total Spent */}
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-600">
-                {activeDetailExpense.description} Total Spent:
+            {/* Modal Footer: Total Spent / Total Credit */}
+            <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between">
+              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                {activeDetailExpense.description} {isCreditMode ? 'Total Credit' : 'Total Spent'}:
               </span>
-              <span className="text-lg font-extrabold text-indigo-600">
+              <span className={`text-lg font-extrabold ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
                 ₹{getExpenseTotal(activeDetailExpense).toFixed(2)}
               </span>
             </div>
@@ -3275,30 +3510,34 @@ export default function Expenditure({
       {showPdfPreviewModal && (
         <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-4 overflow-y-auto print:p-0 print:bg-white print:static">
           {/* Action Control Bar (Hidden when printing) */}
-          <div className="w-full max-w-4xl bg-gray-900 text-white rounded-2xl p-4 mb-4 flex items-center justify-between shadow-2xl print:hidden sticky top-2 z-50">
+          <div className="w-full max-w-4xl bg-gray-900 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-2xl print:hidden sticky top-2 z-50">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+              <div className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${isCreditMode ? 'bg-emerald-600' : 'bg-indigo-600'}`}>
                 <FileText className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold">Expenditure PDF Report Preview</h3>
+                <h3 className="text-sm font-bold">
+                  {isCreditMode ? 'Credit PDF Report Preview' : 'Expenditure PDF Report Preview'}
+                </h3>
                 <span className="text-xs text-gray-400">
                   {activePeriodLabel} • Overall Dashboard & Expanded Cards
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto">
               <button
                 onClick={handlePrintPdf}
-                className="flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                className={`flex items-center gap-2 px-4 sm:px-5 py-2 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer ${
+                  isCreditMode ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-indigo-600 hover:bg-indigo-500'
+                }`}
               >
                 <Printer className="w-4 h-4" />
                 <span>Print / Save as PDF</span>
               </button>
               <button
                 onClick={() => setShowPdfPreviewModal(false)}
-                className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-gray-800 transition-colors"
+                className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-gray-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3306,15 +3545,15 @@ export default function Expenditure({
           </div>
 
           {/* Printable Report Document Container */}
-          <div className="w-full max-w-4xl bg-white rounded-2xl border border-gray-200 p-8 shadow-2xl space-y-8 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
+          <div className="w-full max-w-4xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-6 sm:space-y-8 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
             {/* Report Document Header */}
-            <div className="border-b-2 border-indigo-600 pb-6 flex items-start justify-between">
+            <div className={`border-b-2 pb-4 sm:pb-6 flex flex-wrap items-start justify-between gap-3 ${isCreditMode ? 'border-emerald-600' : 'border-indigo-600'}`}>
               <div>
-                <h1 className="text-2xl font-black tracking-tight text-indigo-950 uppercase">
-                  TrackMyDay Expenditure Report
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-indigo-950 uppercase">
+                  {isCreditMode ? 'TrackMyDay Credit Report' : 'TrackMyDay Expenditure Report'}
                 </h1>
                 <p className="text-xs text-gray-500 font-semibold mt-1">
-                  Period: <span className="text-indigo-600 font-bold">{activePeriodLabel}</span>
+                  Period: <span className={`font-bold ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>{activePeriodLabel}</span>
                 </p>
                 <p className="text-xs text-gray-400 mt-0.5">
                   Partner Profile:{' '}
@@ -3335,14 +3574,16 @@ export default function Expenditure({
             {/* SECTION 1: Overall Dashboard & Breakdown Table */}
             <div className="space-y-4">
               <h2 className="text-sm font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-2 border-b border-gray-200 pb-2">
-                <PieChart className="w-4 h-4 text-indigo-600" />
+                <PieChart className={`w-4 h-4 ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`} />
                 <span>1. Overall Dashboard Summary</span>
               </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-indigo-50/70 border border-indigo-100 p-4 rounded-xl text-center">
-                  <span className="text-xs text-gray-500 font-bold uppercase block">Total Spent</span>
-                  <span className="text-2xl font-black text-indigo-600 mt-1 block">
+                <div className={`p-4 rounded-xl text-center border ${isCreditMode ? 'bg-emerald-50/70 border-emerald-100' : 'bg-indigo-50/70 border-indigo-100'}`}>
+                  <span className="text-xs text-gray-500 font-bold uppercase block">
+                    {isCreditMode ? 'Total Credit' : 'Total Spent'}
+                  </span>
+                  <span className={`text-2xl font-black mt-1 block ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>
                     ₹{totalSpentAll.toFixed(2)}
                   </span>
                 </div>
@@ -3391,13 +3632,23 @@ export default function Expenditure({
             {/* SECTION 2: Expanded Cards & Itemized Tables */}
             <div className="space-y-6">
               <h2 className="text-sm font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-2 border-b border-gray-200 pb-2">
-                <Receipt className="w-4 h-4 text-indigo-600" />
-                <span>2. Expanded Expense Cards & Detail Entries</span>
+                {isCreditMode ? (
+                  <Wallet className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <Receipt className="w-4 h-4 text-indigo-600" />
+                )}
+                <span>
+                  {isCreditMode
+                    ? '2. Expanded Credit Cards & Detail Entries'
+                    : '2. Expanded Expense Cards & Detail Entries'}
+                </span>
               </h2>
 
               {filteredExpenses.length === 0 ? (
                 <p className="text-xs text-gray-400 italic text-center py-4">
-                  No expense cards recorded for this period.
+                  {isCreditMode
+                    ? 'No credit cards recorded for this period.'
+                    : 'No expense cards recorded for this period.'}
                 </p>
               ) : (
                 filteredExpenses.map((exp) => {
@@ -3487,23 +3738,31 @@ export default function Expenditure({
 
             {/* Footer */}
             <div className="border-t border-gray-200 pt-4 text-center text-[11px] text-gray-400">
-              End of TrackMyDay Expenditure Report • Generated on {format(new Date(), 'dd MMM yyyy HH:mm')}
+              End of TrackMyDay {isCreditMode ? 'Credit' : 'Expenditure'} Report • Generated on {format(new Date(), 'dd MMM yyyy HH:mm')}
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal: Add Expense Card with Title, Icon (Emoji Picker) */}
+      {/* Modal: Add Card with Title, Icon (Emoji Picker) - Common for Debit & Credit */}
       {showAddModal && (
         <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
           <div className="bg-white dark:bg-gray-850 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md max-h-[92vh] sm:max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-gray-100 dark:border-gray-750 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-gray-800 dark:to-gray-850">
+            <div className={`px-5 py-3.5 sm:px-6 sm:py-4 border-b border-gray-100 dark:border-gray-750 flex items-center justify-between ${
+              isCreditMode
+                ? 'bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-gray-800 dark:to-gray-850'
+                : 'bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-gray-800 dark:to-gray-850'
+            }`}>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                <div className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-sm ${
+                  isCreditMode ? 'bg-emerald-600' : 'bg-indigo-600'
+                }`}>
                   <Plus className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">Add New Expense Card</h3>
+                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+                  {isCreditMode ? 'Add New Credit Card' : 'Add New Expense Card'}
+                </h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -3522,7 +3781,11 @@ export default function Expenditure({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Groceries, Rent, Gym, Travel, Food..."
+                  placeholder={
+                    isCreditMode
+                      ? 'e.g. Salary, Freelance, Refund, Bonus...'
+                      : 'e.g. Groceries, Rent, Gym, Travel, Food...'
+                  }
                   value={newDescription}
                   onChange={(e) => handleTitleChange(e.target.value)}
                   onKeyDown={(e) => {
@@ -3540,11 +3803,11 @@ export default function Expenditure({
                 {isDuplicateTitle ? (
                   <p className="text-xs text-red-500 dark:text-red-400 mt-1.5 flex items-center gap-1 font-medium">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    An expense card with this title already exists. Please choose a different title.
+                    A {isCreditMode ? 'credit' : 'expense'} card with this title already exists. Please choose a different title.
                   </p>
                 ) : (
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">
-                    Add a unique title for your new expense category.
+                    Add a unique title for your new {isCreditMode ? 'credit' : 'expense'} category.
                   </p>
                 )}
               </div>
@@ -3608,9 +3871,11 @@ export default function Expenditure({
                 type="button"
                 onClick={handleCreateExpense}
                 disabled={!newDescription.trim() || isDuplicateTitle}
-                className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className={`px-5 py-2 text-xs font-bold text-white rounded-xl shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                  isCreditMode ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                Save Expense Card
+                {isCreditMode ? 'Save Credit Card' : 'Save Expense Card'}
               </button>
             </div>
           </div>
