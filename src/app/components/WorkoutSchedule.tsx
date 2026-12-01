@@ -353,10 +353,10 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
       </div>
 
       {/* Time Frame Selector */}
-      <div className="flex gap-2">
+      <div className="flex gap-1.5 sm:gap-2">
         <button
           onClick={() => setTimeFrame('daily')}
-          className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
+          className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg transition-colors text-xs sm:text-sm font-medium cursor-pointer ${
             timeFrame === 'daily'
               ? 'bg-indigo-600 text-white dark:bg-indigo-500'
               : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
@@ -366,7 +366,7 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
         </button>
         <button
           onClick={() => setTimeFrame('weekly')}
-          className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
+          className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg transition-colors text-xs sm:text-sm font-medium cursor-pointer ${
             timeFrame === 'weekly'
               ? 'bg-indigo-600 text-white dark:bg-indigo-500'
               : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
@@ -376,7 +376,7 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
         </button>
         <button
           onClick={() => setTimeFrame('monthly')}
-          className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
+          className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg transition-colors text-xs sm:text-sm font-medium cursor-pointer ${
             timeFrame === 'monthly'
               ? 'bg-indigo-600 text-white dark:bg-indigo-500'
               : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
@@ -387,40 +387,40 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3.5 sm:p-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
           <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
             <Timer className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400" />
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Total Time</p>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400">{stats.totalMinutes}</p>
+          <p className="text-xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400">{stats.totalMinutes}</p>
           <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">minutes</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3.5 sm:p-5">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
           <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
             <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Workouts</p>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-blue-600 dark:text-blue-400">{stats.totalWorkouts}</p>
+          <p className="text-xl sm:text-3xl font-bold text-blue-600 dark:text-blue-400">{stats.totalWorkouts}</p>
           <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">sessions</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3.5 sm:p-5">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
           <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
             <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Latest Weight</p>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-green-600 dark:text-green-400">{stats.latestWeight}</p>
+          <p className="text-xl sm:text-3xl font-bold text-green-600 dark:text-green-400">{stats.latestWeight}</p>
           <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">kg</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3.5 sm:p-5">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
           <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
             <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-orange-600 dark:text-orange-400" />
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Avg Weight</p>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-orange-600 dark:text-orange-400">{stats.avgWeight}</p>
+          <p className="text-xl sm:text-3xl font-bold text-orange-600 dark:text-orange-400">{stats.avgWeight}</p>
           <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">kg ({stats.weightRecords})</p>
         </div>
       </div>

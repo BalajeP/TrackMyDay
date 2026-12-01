@@ -420,20 +420,20 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
   return (
     <div className="space-y-6 animate-in fade-in duration-300 pb-12">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/70 via-purple-50/60 to-pink-50/60 dark:from-gray-800 dark:via-gray-850 dark:to-gray-800 p-5 rounded-2xl border border-indigo-100 dark:border-gray-700 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-gradient-to-r from-indigo-50/70 via-purple-50/60 to-pink-50/60 dark:from-gray-800 dark:via-gray-850 dark:to-gray-800 p-3.5 sm:p-5 rounded-2xl border border-indigo-100 dark:border-gray-700 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
-              <Target className="w-4 h-4" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+              <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
-            <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+            <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
               Plans & Goals
             </h1>
-            <span className="text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold px-2 py-0.5 rounded-full">
+            <span className="text-[11px] sm:text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold px-2 py-0.5 rounded-full">
               {stats.totalPlans} Total
             </span>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400">
             Structure your short-term milestones and long-term life plans with clear checklists.
           </p>
         </div>
@@ -494,13 +494,13 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 text-xs self-start">
+        <div className="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 text-[11px] sm:text-xs self-start max-w-full overflow-x-auto no-scrollbar touch-scroll">
           <button
             type="button"
             onClick={() => setActiveTabFilter('all')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               activeTabFilter === 'all'
                 ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -511,7 +511,7 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
           <button
             type="button"
             onClick={() => setActiveTabFilter('short_term')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTabFilter === 'short_term'
                 ? 'bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-400 shadow-xs'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -525,7 +525,7 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
           <button
             type="button"
             onClick={() => setActiveTabFilter('long_term')}
-            className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTabFilter === 'long_term'
                 ? 'bg-white dark:bg-gray-900 text-purple-600 dark:text-purple-400 shadow-xs'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -1009,12 +1009,12 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
 
       {/* ── MODAL: Plan Detail & Checklist (On Click of Box) ─────────────── */}
       {activeDetailPlan && (
-        <div className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white dark:bg-gray-850 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
+          <div className="bg-white dark:bg-gray-850 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-pink-50/40 dark:from-gray-800 dark:to-gray-850 flex items-center justify-between">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="text-2xl p-2 bg-white dark:bg-gray-800 rounded-xl shadow-xs border border-gray-100 dark:border-gray-700 flex-shrink-0">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-pink-50/40 dark:from-gray-800 dark:to-gray-850 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <span className="text-xl sm:text-2xl p-1.5 sm:p-2 bg-white dark:bg-gray-800 rounded-xl shadow-xs border border-gray-100 dark:border-gray-700 flex-shrink-0">
                   {activeDetailPlan.icon}
                 </span>
                 <div className="min-w-0">
@@ -1369,7 +1369,7 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-850 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <div className="px-4 py-2.5 sm:px-6 sm:py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-850 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
               <span>
                 {activeDetailPlan.items.filter((it) => it.completed).length} /{' '}
                 {activeDetailPlan.items.length} completed

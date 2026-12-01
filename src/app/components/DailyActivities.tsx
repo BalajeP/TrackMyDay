@@ -162,30 +162,30 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
       </div>
 
       {/* Overall Progress — based on today's checkboxes */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
-        <div className="flex items-center justify-between mb-4">
+      <div className="bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-6 border border-gray-200 dark:border-gray-700 shadow-xs">
+        <div className="flex items-center justify-between mb-3 sm:mb-4">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Overall Progress</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Today — {format(today, 'EEEE, MMM d')}</p>
+            <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">Overall Progress</h3>
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">Today — {format(today, 'EEEE, MMM d')}</p>
           </div>
-          <span className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{todayProgress}%</span>
+          <span className="text-2xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400">{todayProgress}%</span>
         </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
+        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 sm:h-3">
           <div
-            className="h-3 rounded-full transition-all bg-indigo-500 dark:bg-indigo-400"
+            className="h-2.5 sm:h-3 rounded-full transition-all bg-indigo-500 dark:bg-indigo-400"
             style={{ width: `${todayProgress}%` }}
           />
         </div>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+        <p className="mt-2 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
           {todayCompleted} of {todayTotal} habits completed today
         </p>
       </div>
 
       {/* Weekly Habit Grid */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xs overflow-hidden">
         {/* Week navigation */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Weekly Habits</h3>
+        <div className="flex items-center justify-between px-3.5 sm:px-5 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-700">
+          <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">Weekly Habits</h3>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setWeekOffset((w) => w - 1)}
@@ -227,7 +227,7 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
               <thead>
                 <tr className="border-b border-gray-200 dark:border-gray-700">
                   {/* Habit name column header */}
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide w-40 bg-gray-50 dark:bg-gray-900/80 sticky left-0 z-10">
+                  <th className="text-left px-3 sm:px-4 py-2.5 sm:py-3 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide w-28 sm:w-40 bg-gray-50 dark:bg-gray-900/80 sticky left-0 z-10">
                     Habit
                   </th>
                   {weekDays.map((day, i) => {
@@ -235,12 +235,12 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                     return (
                       <th
                         key={i}
-                        className={`px-2 py-3 text-center min-w-[56px] ${todayCol ? 'bg-indigo-50 dark:bg-indigo-950/60' : 'bg-gray-50 dark:bg-gray-900/80'}`}
+                        className={`px-1.5 sm:px-2 py-2.5 sm:py-3 text-center min-w-[46px] sm:min-w-[56px] ${todayCol ? 'bg-indigo-50 dark:bg-indigo-950/60' : 'bg-gray-50 dark:bg-gray-900/80'}`}
                       >
-                        <div className={`text-xs font-semibold uppercase tracking-wide ${todayCol ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                        <div className={`text-[10px] sm:text-xs font-semibold uppercase tracking-wide ${todayCol ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'}`}>
                           {DAY_LABELS[i]}
                         </div>
-                        <div className={`text-sm font-bold mt-0.5 ${todayCol ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-700 dark:text-gray-300'}`}>
+                        <div className={`text-xs sm:text-sm font-bold mt-0.5 ${todayCol ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-700 dark:text-gray-300'}`}>
                           {format(day, 'd')}
                         </div>
                         {todayCol && (
@@ -260,7 +260,7 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                     className={`border-b border-gray-100 dark:border-gray-700/60 last:border-0 ${hIdx % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50/40 dark:bg-gray-800/60'}`}
                   >
                     {/* Habit name */}
-                    <td className={`px-4 py-3 sticky left-0 z-10 ${hIdx % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50/40 dark:bg-gray-800/60'}`}>
+                    <td className={`px-3 sm:px-4 py-2.5 sm:py-3 sticky left-0 z-10 ${hIdx % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50/40 dark:bg-gray-800/60'}`}>
                       {editingHabitId === habit.id ? (
                         <div className="flex items-center gap-1">
                           <input
@@ -272,7 +272,7 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                               if (e.key === 'Enter') confirmEditHabit();
                               if (e.key === 'Escape') setEditingHabitId(null);
                             }}
-                            className="flex-1 min-w-0 text-sm px-2 py-1 border border-indigo-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="flex-1 min-w-0 text-xs sm:text-sm px-2 py-1 border border-indigo-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                           <button onClick={confirmEditHabit} className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded">
                             <Check className="w-3.5 h-3.5" />
@@ -282,7 +282,7 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                           </button>
                         </div>
                       ) : (
-                        <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate block max-w-[130px]" title={habit.name}>
+                        <span className="text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-200 truncate block max-w-[100px] sm:max-w-[130px]" title={habit.name}>
                           {habit.name}
                         </span>
                       )}
@@ -295,11 +295,11 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                       return (
                         <td
                           key={dIdx}
-                          className={`px-2 py-3 text-center ${todayCol ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : ''}`}
+                          className={`px-1.5 sm:px-2 py-2 sm:py-3 text-center ${todayCol ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : ''}`}
                         >
                           <button
                             onClick={() => toggleCheck(habit.id, day)}
-                            className={`w-7 h-7 rounded-md border-2 flex items-center justify-center mx-auto transition-all ${
+                            className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md border-2 flex items-center justify-center mx-auto transition-all cursor-pointer ${
                               checked
                                 ? todayCol
                                   ? 'bg-indigo-600 dark:bg-indigo-500 border-indigo-600 dark:border-indigo-500 shadow-sm'
@@ -309,7 +309,7 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                                 : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
                             }`}
                           >
-                            {checked && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                            {checked && <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" strokeWidth={3} />}
                           </button>
                         </td>
                       );
@@ -341,9 +341,9 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
 
         {/* Weekly summary row */}
         {data.habits.length > 0 && (
-          <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/80 overflow-x-auto">
-            <div className="flex items-center min-w-[600px]">
-              <div className="w-40 flex-shrink-0 text-xs font-semibold text-gray-500 dark:text-gray-400 px-0">
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/80 overflow-x-auto touch-scroll">
+            <div className="flex items-center min-w-[540px] sm:min-w-[600px]">
+              <div className="w-28 sm:w-40 flex-shrink-0 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 px-0">
                 Daily total
               </div>
               {weekDays.map((day, i) => {
@@ -352,8 +352,8 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
                 const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                 const todayCol = isToday(day);
                 return (
-                  <div key={i} className="min-w-[56px] px-2 text-center">
-                    <div className={`text-sm font-bold ${todayCol ? 'text-indigo-600 dark:text-indigo-400' : count === total && total > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-300'}`}>
+                  <div key={i} className="min-w-[46px] sm:min-w-[56px] px-1.5 sm:px-2 text-center">
+                    <div className={`text-xs sm:text-sm font-bold ${todayCol ? 'text-indigo-600 dark:text-indigo-400' : count === total && total > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-300'}`}>
                       {count}/{total}
                     </div>
                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1 mt-1">

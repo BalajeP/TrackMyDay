@@ -26,9 +26,7 @@ import {
   ArrowDown,
   ChevronLeft,
   ChevronRight,
-  Divide,
   Users,
-  Calculator,
   ArrowUpRight,
   ArrowDownLeft,
   Wallet,
@@ -37,6 +35,8 @@ import ConfirmDialog from './ConfirmDialog';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
 import TripExpense from './TripExpense';
 import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO } from 'date-fns';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 type Person = 'partner1' | 'partner2' | 'both';
 type ExpenseTab = 'daily' | 'trip';
@@ -87,10 +87,20 @@ export function sortExpenseItems(items?: ExpenseItem[], order: 'asc' | 'desc' = 
   });
 }
 
+export interface UserAvatarProfile {
+  name: string;
+  avatarType: 'photo' | 'emoji' | 'letter';
+  photo?: string;
+  emoji?: string;
+  letter: string;
+  bgColor: string;
+}
+
 interface Props {
   activePerson: Person;
   partner1Name: string;
   partner2Name: string;
+  userAvatarProfile?: UserAvatarProfile;
   accessToken: string | null;
   allowedTripIds?: string[];
   isReadOnly?: boolean;
@@ -218,6 +228,7 @@ export default function Expenditure({
   activePerson,
   partner1Name,
   partner2Name,
+  userAvatarProfile,
   accessToken,
   allowedTripIds,
   isReadOnly,
@@ -422,33 +433,6 @@ export default function Expenditure({
     return () => document.removeEventListener('mousedown', handler);
   }, [dailySpenderPicker]);
 
-  // Daily Expense Split Popover State
-  interface DailySplitPopoverState {
-    target: 'add_form' | 'inline_edit';
-    totalAmount: number;
-    anchorRect: DOMRect;
-  }
-  const [dailySplitPopover, setDailySplitPopover] = useState<DailySplitPopoverState | null>(null);
-  const [dailySplitMode, setDailySplitMode] = useState<'equal' | 'exclude' | 'include'>('equal');
-  const [dailySplitSearch, setDailySplitSearch] = useState<string>('');
-  const [dailySplitSelectedCols, setDailySplitSelectedCols] = useState<string[]>([]);
-  const dailySplitPopoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (
-        dailySplitPopoverRef.current &&
-        !dailySplitPopoverRef.current.contains(e.target as Node)
-      ) {
-        setDailySplitPopover(null);
-      }
-    };
-    if (dailySplitPopover) {
-      document.addEventListener('mousedown', handler);
-    }
-    return () => document.removeEventListener('mousedown', handler);
-  }, [dailySplitPopover]);
-
   const getDailySpenderCandidates = useCallback(
     (expense: Expense): string[] => {
       const list: string[] = [];
@@ -522,78 +506,6 @@ export default function Expenditure({
     }
     setDailySpenderPicker(null);
     setDailySpenderSearch('');
-  };
-
-  const applyDailySplit = (
-    expenseId: string,
-    target: 'add_form' | 'inline_edit',
-    mode: 'equal' | 'exclude' | 'include',
-    selectedCols: string[],
-    totalAmount: number
-  ) => {
-    const expense = activeItemsList.find((e) => e.id === expenseId);
-    if (!expense || !expense.customColumns || expense.customColumns.length === 0) return;
-
-    const allCols = expense.customColumns;
-    let activeCols: string[] = [];
-    let inactiveCols: string[] = [];
-
-    if (mode === 'equal') {
-      activeCols = [...allCols];
-      inactiveCols = [];
-    } else if (mode === 'exclude') {
-      activeCols = allCols.filter((c) => !selectedCols.includes(c));
-      inactiveCols = allCols.filter((c) => selectedCols.includes(c));
-    } else {
-      activeCols = allCols.filter((c) => selectedCols.includes(c));
-      inactiveCols = allCols.filter((c) => !selectedCols.includes(c));
-    }
-
-    const perPerson =
-      activeCols.length > 0 && totalAmount > 0
-        ? (totalAmount / activeCols.length).toFixed(2)
-        : '0.00';
-
-    if (target === 'add_form') {
-      setItemForms((prev) => {
-        const cur = prev[expenseId] || {
-          date: format(new Date(), 'yyyy-MM-dd'),
-          item: '',
-          amount: totalAmount.toString(),
-          customValues: {},
-        };
-        const newValues = { ...(cur.customValues || {}) };
-        activeCols.forEach((c) => {
-          newValues[c] = perPerson;
-        });
-        inactiveCols.forEach((c) => {
-          newValues[c] = '';
-        });
-        return {
-          ...prev,
-          [expenseId]: {
-            ...cur,
-            customValues: newValues,
-          },
-        };
-      });
-    } else {
-      setEditingItem((prev) => {
-        if (!prev) return null;
-        const newValues = { ...(prev.customValues || {}) };
-        activeCols.forEach((c) => {
-          newValues[c] = perPerson;
-        });
-        inactiveCols.forEach((c) => {
-          newValues[c] = '';
-        });
-        return {
-          ...prev,
-          customValues: newValues,
-        };
-      });
-    }
-    setDailySplitPopover(null);
   };
 
   // Click Outside Listener for Category Dropdown
@@ -960,7 +872,6 @@ export default function Expenditure({
     setConfirmColumnDeleteInModal(null);
     setConfirmItemDeleteInModal(null);
     setDailySpenderPicker(null);
-    setDailySplitPopover(null);
   };
 
   // Category Filter items search
@@ -1283,9 +1194,386 @@ export default function Expenditure({
     return activeItemsList.find((e) => e.id === selectedExpenseDetailId) || null;
   }, [activeItemsList, selectedExpenseDetailId]);
 
-  // Handle PDF Export / Print Trigger
-  const handlePrintPdf = () => {
-    window.print();
+  const displayUserName = userAvatarProfile?.name || partner1Name || activePerson || 'User';
+
+  const sanitizePdfText = (text: string): string => {
+    if (!text) return '';
+    return text
+      .replace(/₹/g, 'Rs. ')
+      .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
+
+  const formatPdfCurrency = (amount: number): string =>
+    `Rs. ${Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const hexToRgb = (hex?: string): [number, number, number] => {
+    const cleaned = (hex || '#4F46E5').replace('#', '').trim();
+    const fullHex =
+      cleaned.length === 3
+        ? cleaned
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : cleaned;
+    if (!/^[0-9a-fA-F]{6}$/.test(fullHex)) return [79, 70, 229];
+    return [
+      parseInt(fullHex.slice(0, 2), 16),
+      parseInt(fullHex.slice(2, 4), 16),
+      parseInt(fullHex.slice(4, 6), 16),
+    ];
+  };
+
+  const getLastAutoTableY = (doc: jsPDF, fallback: number): number => {
+    const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY;
+    return typeof finalY === 'number' ? finalY : fallback;
+  };
+
+  // Generate clean standalone PDF report (Header: Date Left | Track My Day Center | User Logo & Name Right -> Expense Cards -> Detailed Details)
+  const handleDownloadPdf = () => {
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 14;
+    const contentWidth = pageWidth - margin * 2;
+    const exportNow = new Date();
+    const exportDateLabel = format(exportNow, 'dd MMM yyyy, h:mm a');
+
+    const accentRgb: [number, number, number] = isCreditMode ? [5, 150, 105] : [79, 70, 229];
+    const accentLightRgb: [number, number, number] = isCreditMode ? [236, 253, 245] : [238, 242, 255];
+    const accentBorderRgb: [number, number, number] = isCreditMode ? [167, 243, 208] : [199, 210, 254];
+    const darkTextRgb: [number, number, number] = [30, 41, 59];
+    const mutedTextRgb: [number, number, number] = [100, 116, 139];
+
+    // --- Top Report Header (Above the report) ---
+    // Top Accent Line
+    doc.setFillColor(...accentRgb);
+    doc.rect(0, 0, pageWidth, 3, 'F');
+
+    // Left: Date of Report Export & Filter Period
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...mutedTextRgb);
+    doc.text('EXPORTED ON', margin, 13);
+    doc.setFontSize(9);
+    doc.setTextColor(...darkTextRgb);
+    doc.text(exportDateLabel, margin, 18.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...mutedTextRgb);
+    doc.text(sanitizePdfText(activePeriodLabel) || 'All Dates', margin, 24);
+
+    // Center: Track My Day + Report Type
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(30, 27, 75);
+    doc.text('Track My Day', pageWidth / 2, 17, { align: 'center' });
+    doc.setFontSize(9.5);
+    doc.setTextColor(...accentRgb);
+    doc.text(isCreditMode ? 'Credit Report' : 'Daily Expense Report', pageWidth / 2, 23.5, { align: 'center' });
+
+    // Right: User Logo + User Name
+    const logoRadius = 5;
+    const logoCenterX = pageWidth - margin - logoRadius;
+    const logoCenterY = 17.5;
+    let drewPhoto = false;
+    if (userAvatarProfile?.avatarType === 'photo' && userAvatarProfile.photo) {
+      try {
+        const imgFormat = userAvatarProfile.photo.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+        doc.addImage(
+          userAvatarProfile.photo,
+          imgFormat,
+          logoCenterX - logoRadius,
+          logoCenterY - logoRadius,
+          logoRadius * 2,
+          logoRadius * 2
+        );
+        doc.setDrawColor(...accentBorderRgb);
+        doc.setLineWidth(0.4);
+        doc.rect(
+          logoCenterX - logoRadius,
+          logoCenterY - logoRadius,
+          logoRadius * 2,
+          logoRadius * 2
+        );
+        drewPhoto = true;
+      } catch {
+        drewPhoto = false;
+      }
+    }
+    if (!drewPhoto) {
+      const avatarRgb = hexToRgb(userAvatarProfile?.bgColor);
+      doc.setFillColor(...avatarRgb);
+      doc.circle(logoCenterX, logoCenterY, logoRadius, 'F');
+      const initial =
+        (sanitizePdfText(userAvatarProfile?.letter || displayUserName[0] || 'U').slice(0, 1) || 'U').toUpperCase();
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(255, 255, 255);
+      doc.text(initial, logoCenterX, logoCenterY + 1.2, { align: 'center' });
+    }
+
+    const userTextRightX = logoCenterX - logoRadius - 3;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...mutedTextRgb);
+    doc.text('USER', userTextRightX, 14.5, { align: 'right' });
+    doc.setFontSize(9.5);
+    doc.setTextColor(...darkTextRgb);
+    doc.text(sanitizePdfText(displayUserName) || 'User', userTextRightX, 20.5, { align: 'right' });
+
+    // Divider Line Below Header
+    doc.setDrawColor(...accentBorderRgb);
+    doc.setLineWidth(0.6);
+    doc.line(margin, 29.5, pageWidth - margin, 29.5);
+
+    // --- SECTION 1: Report Expense / Credit Cards Summary ---
+    const totalEntriesCount = filteredExpenses.reduce(
+      (sum, exp) => sum + getExpenseFilteredItems(exp).length,
+      0
+    );
+
+    const kpiY = 34;
+    const kpiGap = 4;
+    const kpiW = (contentWidth - kpiGap * 2) / 3;
+    const kpiH = 16;
+
+    const kpiItems = [
+      {
+        label: isCreditMode ? 'TOTAL CREDIT' : 'TOTAL EXPENSE',
+        value: formatPdfCurrency(totalSpentAll),
+        fill: accentLightRgb,
+        border: accentBorderRgb,
+        valColor: accentRgb,
+      },
+      {
+        label: isCreditMode ? 'REPORT CREDIT CARDS' : 'REPORT EXPENSE CARDS',
+        value: String(filteredExpenses.length),
+        fill: [248, 250, 252] as [number, number, number],
+        border: [226, 232, 240] as [number, number, number],
+        valColor: darkTextRgb,
+      },
+      {
+        label: 'TOTAL ENTRIES',
+        value: String(totalEntriesCount),
+        fill: [248, 250, 252] as [number, number, number],
+        border: [226, 232, 240] as [number, number, number],
+        valColor: darkTextRgb,
+      },
+    ];
+
+    kpiItems.forEach((kpi, idx) => {
+      const x = margin + idx * (kpiW + kpiGap);
+      doc.setFillColor(...kpi.fill);
+      doc.setDrawColor(...kpi.border);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(x, kpiY, kpiW, kpiH, 2.5, 2.5, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(...mutedTextRgb);
+      doc.text(kpi.label, x + kpiW / 2, kpiY + 5.5, { align: 'center' });
+      doc.setFontSize(11.5);
+      doc.setTextColor(...kpi.valColor);
+      doc.text(kpi.value, x + kpiW / 2, kpiY + 12.2, { align: 'center' });
+    });
+
+    let currentY = kpiY + kpiH + 8;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...darkTextRgb);
+    doc.text(
+      isCreditMode ? '1. Report Credit Cards' : '1. Report Expense Cards',
+      margin,
+      currentY
+    );
+
+    const cardOverviewRows =
+      filteredExpenses.length === 0
+        ? [
+            [
+              {
+                content: isCreditMode
+                  ? 'No credit cards recorded for this period.'
+                  : 'No expense cards recorded for this period.',
+                colSpan: 4,
+                styles: { halign: 'center' as const, fontStyle: 'italic' as const, textColor: mutedTextRgb },
+              },
+            ],
+          ]
+        : filteredExpenses.map((exp) => {
+            const cardItems = getExpenseFilteredItems(exp);
+            const cardTotal = getExpenseTotal(exp);
+            return [
+              sanitizePdfText(exp.description) || 'Untitled Card',
+              sanitizePdfText(exp.category || 'General') || 'General',
+              String(cardItems.length),
+              formatPdfCurrency(cardTotal),
+            ];
+          });
+
+    autoTable(doc, {
+      startY: currentY + 3,
+      margin: { left: margin, right: margin },
+      head: [['Card Name', 'Category', 'Entries', 'Total Amount']],
+      body: cardOverviewRows,
+      foot:
+        filteredExpenses.length > 0
+          ? [['Total', '', String(totalEntriesCount), formatPdfCurrency(totalSpentAll)]]
+          : undefined,
+      theme: 'grid',
+      headStyles: {
+        fillColor: accentRgb,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      footStyles: {
+        fillColor: accentLightRgb,
+        textColor: darkTextRgb,
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 2.5,
+        textColor: darkTextRgb,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.25,
+      },
+      columnStyles: {
+        2: { halign: 'center' },
+        3: { halign: 'right', fontStyle: 'bold' },
+      },
+    });
+
+    // --- SECTION 2: Detailed Details ---
+    currentY = getLastAutoTableY(doc, currentY + 24) + 10;
+    if (currentY > pageHeight - 36) {
+      doc.addPage();
+      currentY = 16;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...darkTextRgb);
+    doc.text('2. Detailed Details', margin, currentY);
+    currentY += 5;
+
+    if (filteredExpenses.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(...mutedTextRgb);
+      doc.text(
+        isCreditMode
+          ? 'No credit card details recorded for this period.'
+          : 'No expense card details recorded for this period.',
+        margin,
+        currentY + 4
+      );
+    } else {
+      filteredExpenses.forEach((exp) => {
+        const cardSortOrder = getCategorySortOrder(exp.id);
+        const items = sortExpenseItems(getExpenseFilteredItems(exp), cardSortOrder);
+        const cardTotal = getExpenseTotal(exp);
+        const customCols = exp.customColumns || [];
+
+        if (currentY > pageHeight - 34) {
+          doc.addPage();
+          currentY = 16;
+        }
+
+        // Card sub-header bar
+        doc.setFillColor(...accentLightRgb);
+        doc.setDrawColor(...accentBorderRgb);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(margin, currentY, contentWidth, 8, 1.8, 1.8, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(...darkTextRgb);
+        const cardLabel = sanitizePdfText(exp.description) || 'Card';
+        doc.text(
+          `${cardLabel} (${items.length} ${items.length === 1 ? 'entry' : 'entries'})`,
+          margin + 3,
+          currentY + 5.3
+        );
+        doc.setTextColor(...accentRgb);
+        doc.text(formatPdfCurrency(cardTotal), pageWidth - margin - 3, currentY + 5.3, {
+          align: 'right',
+        });
+
+        const tableHead = [['Date', 'Detail', ...customCols.map(sanitizePdfText), 'Amount']];
+        const colCount = tableHead[0].length;
+        const tableBody =
+          items.length === 0
+            ? [
+                [
+                  {
+                    content: 'No entries recorded',
+                    colSpan: colCount,
+                    styles: { halign: 'center' as const, fontStyle: 'italic' as const, textColor: mutedTextRgb },
+                  },
+                ],
+              ]
+            : items.map((item) => [
+                item.date ? format(parseISO(item.date), 'dd MMM yyyy') : '-',
+                sanitizePdfText(item.item) || '-',
+                ...customCols.map((col) => sanitizePdfText(item.customValues?.[col] || '-') || '-'),
+                formatPdfCurrency(item.amount),
+              ]);
+
+        autoTable(doc, {
+          startY: currentY + 9.5,
+          margin: { left: margin, right: margin },
+          head: tableBody.length ? tableHead : undefined,
+          body: tableBody,
+          theme: 'striped',
+          headStyles: {
+            fillColor: [241, 245, 249],
+            textColor: [71, 85, 105],
+            fontStyle: 'bold',
+            fontSize: 8,
+          },
+          styles: {
+            fontSize: 8,
+            cellPadding: 2.2,
+            textColor: darkTextRgb,
+            lineColor: [226, 232, 240],
+            lineWidth: 0.2,
+          },
+          columnStyles: {
+            0: { cellWidth: 26 },
+            [colCount - 1]: { halign: 'right', fontStyle: 'bold' },
+          },
+        });
+
+        currentY = getLastAutoTableY(doc, currentY + 22) + 6;
+      });
+    }
+
+    // --- Page Footers ---
+    const totalPages = doc.getNumberOfPages();
+    for (let pageIdx = 1; pageIdx <= totalPages; pageIdx++) {
+      doc.setPage(pageIdx);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...mutedTextRgb);
+      doc.text(
+        `Track My Day • ${isCreditMode ? 'Credit' : 'Daily Expense'} Report • Exported ${exportDateLabel}`,
+        margin,
+        pageHeight - 8.5
+      );
+      doc.text(`Page ${pageIdx} of ${totalPages}`, pageWidth - margin, pageHeight - 8.5, {
+        align: 'right',
+      });
+    }
+
+    const fileTypeSlug = isCreditMode ? 'Credit' : 'Expense';
+    doc.save(`TrackMyDay_${fileTypeSlug}_Report_${format(exportNow, 'yyyy-MM-dd')}.pdf`);
   };
 
   const activePeriodLabel = useMemo(() => {
@@ -1307,30 +1595,30 @@ export default function Expenditure({
   return (
     <div className="space-y-6">
       {/* Top Sub-Tab Switcher Component */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-700 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 border-b border-gray-200 dark:border-gray-700 pb-3 sm:pb-4">
         <div className="flex items-center p-1 bg-gray-100/80 dark:bg-gray-800 rounded-xl border border-gray-200/60 dark:border-gray-700">
           {isMainAdmin !== false && (
             <button
               onClick={() => setExpenseTab('daily')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 expenseTab === 'daily'
                   ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
               }`}
             >
-              <Receipt className="w-4 h-4" />
+              <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Daily Expenses</span>
             </button>
           )}
           <button
             onClick={() => setExpenseTab('trip')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               expenseTab === 'trip' || isMainAdmin === false
                 ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
             }`}
           >
-            <Plane className="w-4 h-4" />
+            <Plane className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Trip Expenses</span>
           </button>
         </div>
@@ -1339,7 +1627,7 @@ export default function Expenditure({
         <button
           onClick={handleSave}
           disabled={!hasUnsavedChanges && !showSaved}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
             showSaved
               ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-300 dark:border-green-800'
               : hasUnsavedChanges
@@ -1347,7 +1635,7 @@ export default function Expenditure({
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-default border border-transparent dark:border-gray-700'
           }`}
         >
-          <Save className="w-4 h-4" />
+          <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           {showSaved ? 'Auto Saved!' : hasUnsavedChanges ? 'Auto Saving...' : 'Auto Saved ✓'}
         </button>
       </div>
@@ -1421,12 +1709,12 @@ export default function Expenditure({
         </div>
 
         {/* Date & Time Navigation Bar (Today, Weekly, Monthly, Yearly) */}
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-700 pb-3">
-            <div className="flex items-center gap-2 flex-wrap">
+        <div className="bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-2.5 sm:space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-gray-100 dark:border-gray-700 pb-2.5 sm:pb-3">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <button
                 onClick={() => setDateFilterType('today')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   dateFilterType === 'today'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -1436,7 +1724,7 @@ export default function Expenditure({
               </button>
               <button
                 onClick={() => setDateFilterType('this_week')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   dateFilterType === 'this_week'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -1446,7 +1734,7 @@ export default function Expenditure({
               </button>
               <button
                 onClick={() => setDateFilterType('this_month')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   dateFilterType === 'this_month'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -1456,7 +1744,7 @@ export default function Expenditure({
               </button>
               <button
                 onClick={() => setDateFilterType('this_year')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   dateFilterType === 'this_year'
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -1770,14 +2058,14 @@ export default function Expenditure({
           </div>
         </div>
 
-        {/* SIDE-BY-SIDE ROW: Donut SVG Chart Dashboard on Left & Add Expense Card Button on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        {/* SIDE-BY-SIDE ROW: Donut SVG Chart Dashboard on Left & Add Card Button on Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 items-stretch">
           {/* Dashboard Circle Chart Panel (3 cols) with PDF Export Button in TOP RIGHT CORNER */}
-          <div className="lg:col-span-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6 relative">
+          <div className="lg:col-span-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-3.5 sm:p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 relative">
             {/* PDF Export Button positioned cleanly in the Top Right Corner */}
             <button
               onClick={() => setShowPdfPreviewModal(true)}
-              className="absolute top-3.5 right-3.5 z-10 p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer shadow-2xs"
+              className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10 p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg transition-colors text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer shadow-2xs"
               title="Generate PDF Report"
             >
               <FileText className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
@@ -1786,7 +2074,7 @@ export default function Expenditure({
 
             {/* Donut Chart SVG */}
             <div className="relative flex items-center justify-center flex-shrink-0">
-              <svg width="170" height="170" viewBox="0 0 170 170" className="transform -rotate-90">
+              <svg viewBox="0 0 170 170" className="w-36 h-36 sm:w-[170px] sm:h-[170px] transform -rotate-90">
                 <circle
                   cx="85"
                   cy="85"
@@ -1842,7 +2130,7 @@ export default function Expenditure({
             </div>
 
             {/* Chart Legend with Hover Tooltips */}
-            <div className="flex-1 w-full min-w-0 pr-12 sm:pr-14">
+            <div className="flex-1 w-full min-w-0 pr-0 sm:pr-14">
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-2 mb-3">
                 <h4 className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-1.5">
                   <PieChart className={`w-4 h-4 ${isCreditMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`} />
@@ -1907,23 +2195,25 @@ export default function Expenditure({
           {/* Add Card Box (1 col) - Common with user customisation for Debit & Credit */}
           <button
             onClick={handleOpenAddModal}
-            className={`lg:col-span-1 min-h-[170px] border-2 border-dashed rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col items-center justify-center text-center group cursor-pointer ${
+            className={`lg:col-span-1 min-h-[110px] sm:min-h-[170px] border-2 border-dashed rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-row sm:flex-col items-center justify-center gap-3 sm:gap-0 text-left sm:text-center group cursor-pointer ${
               isCreditMode
                 ? 'bg-gradient-to-br from-emerald-50/80 to-teal-50/80 dark:from-gray-800 dark:to-gray-800/80 hover:from-emerald-100 hover:to-teal-100 dark:hover:from-gray-750 dark:hover:to-gray-750 border-emerald-300 dark:border-emerald-700'
                 : 'bg-gradient-to-br from-indigo-50/80 to-purple-50/80 dark:from-gray-800 dark:to-gray-800/80 hover:from-indigo-100 hover:to-purple-100 dark:hover:from-gray-750 dark:hover:to-gray-750 border-indigo-300 dark:border-indigo-700'
             }`}
           >
-            <div className={`w-12 h-12 rounded-full text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform mb-2 ${
+            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform sm:mb-2 shrink-0 ${
               isCreditMode ? 'bg-emerald-600' : 'bg-indigo-600'
             }`}>
-              <Plus className="w-6 h-6" />
+              <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <span className={`text-sm font-bold ${isCreditMode ? 'text-emerald-950 dark:text-emerald-200' : 'text-indigo-950 dark:text-indigo-200'}`}>
-              {isCreditMode ? 'Add Credit Card' : 'Add Expense Card'}
-            </span>
-            <span className={`text-[11px] font-medium mt-0.5 ${isCreditMode ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-indigo-600/80 dark:text-indigo-400/80'}`}>
-              Click to add new
-            </span>
+            <div>
+              <span className={`text-sm font-bold block ${isCreditMode ? 'text-emerald-950 dark:text-emerald-200' : 'text-indigo-950 dark:text-indigo-200'}`}>
+                {isCreditMode ? 'Add Credit Card' : 'Add Expense Card'}
+              </span>
+              <span className={`text-[11px] font-medium mt-0.5 block ${isCreditMode ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-indigo-600/80 dark:text-indigo-400/80'}`}>
+                Click to add new
+              </span>
+            </div>
           </button>
         </div>
 
@@ -1973,8 +2263,8 @@ export default function Expenditure({
             </div>
           </div>
 
-          {/* Grid Layout: 4 Cards per row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          {/* Grid Layout: 2 Cards per row on mobile, 4 per row on desktop */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
             {/* Saved Expense Box Cards with Drag & Drop Reordering, Sorting, and Title/Icon Editing */}
             {sortedFilteredExpenses
               .map((expense) => {
@@ -2019,7 +2309,7 @@ export default function Expenditure({
                         setConfirmItemDeleteInModal(null);
                       }
                     }}
-                    className={`min-h-[176px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 shadow-sm hover:shadow-lg hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col items-center justify-between text-center relative group ${
+                    className={`min-h-[146px] sm:min-h-[176px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-lg hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col items-center justify-between text-center relative group ${
                       isDragging ? 'opacity-40 border-dashed border-indigo-400' : ''
                     } ${isEditingThisCard ? 'ring-2 ring-indigo-500 border-indigo-500 z-20' : 'cursor-pointer'}`}
                   >
@@ -2161,20 +2451,20 @@ export default function Expenditure({
                     ) : (
                       <>
                         {/* Icon */}
-                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-2xl shadow-xs group-hover:scale-105 transition-transform my-1">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-xl sm:text-2xl shadow-xs group-hover:scale-105 transition-transform my-0.5 sm:my-1">
                           {expense.icon || '🍔'}
                         </div>
 
                         {/* Title & Amount alone */}
-                        <div className="w-full px-1">
+                        <div className="w-full px-0.5 sm:px-1">
                           <h4
-                            className="font-bold text-gray-900 dark:text-gray-100 text-sm truncate"
+                            className="font-bold text-gray-900 dark:text-gray-100 text-xs sm:text-sm truncate"
                             title={expense.description}
                           >
                             {expense.description}
                           </h4>
                           <span
-                            className={`text-base font-extrabold block mt-0.5 ${
+                            className={`text-sm sm:text-base font-extrabold block mt-0.5 ${
                               isCreditMode
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : 'text-indigo-600 dark:text-indigo-400'
@@ -2185,9 +2475,9 @@ export default function Expenditure({
                         </div>
 
                         {/* Last Updated Date & Time */}
-                        <div className="flex items-center justify-center gap-1 text-[10px] text-gray-400 dark:text-gray-500 my-0.5">
-                          <Clock className="w-3 h-3 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                          <span>Updated: {formatLastUpdated(expense.updatedAt || expense.date)}</span>
+                        <div className="flex items-center justify-center gap-1 text-[9px] sm:text-[10px] text-gray-400 dark:text-gray-500 my-0.5 max-w-full">
+                          <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gray-400 dark:text-gray-500 flex-shrink-0" />
+                          <span className="truncate">{formatLastUpdated(expense.updatedAt || expense.date)}</span>
                         </div>
 
                         <span className="text-[10px] text-indigo-500 dark:text-indigo-400 font-semibold group-hover:underline opacity-80 mb-1">
@@ -2674,29 +2964,6 @@ export default function Expenditure({
 
                   {/* Actions Row */}
                   <div className="flex items-center gap-2 pt-1 sm:pt-0 w-full sm:w-auto">
-                    {(activeDetailExpense.customColumns || []).length > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const amt = Number(itemForms[activeDetailExpense.id]?.amount) || 0;
-                          setDailySplitPopover({
-                            target: 'add_form',
-                            totalAmount: amt,
-                            anchorRect: rect,
-                          });
-                          setDailySplitMode('equal');
-                          setDailySplitSearch('');
-                          setDailySplitSelectedCols([]);
-                        }}
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 shadow-2xs transition-colors cursor-pointer"
-                        title="Split amount across custom columns"
-                      >
-                        <Divide className="w-3.5 h-3.5" />
-                        <span>Split</span>
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       onClick={() => handleAddLineItem(activeDetailExpense.id)}
@@ -2992,42 +3259,19 @@ export default function Expenditure({
                                   );
                                 })}
 
-                                <td className="py-2 px-3 text-right whitespace-nowrap min-w-[110px]">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      value={editingItem.amount}
-                                      onChange={(e) =>
-                                        setEditingItem({
-                                          ...editingItem,
-                                          amount: e.target.value,
-                                        })
-                                      }
-                                      className="w-20 px-2 py-1 border border-indigo-300 dark:border-indigo-600 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-right focus:outline-none"
-                                    />
-                                    {(activeDetailExpense.customColumns || []).length > 0 && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          const rect = e.currentTarget.getBoundingClientRect();
-                                          const amt = Number(editingItem.amount) || 0;
-                                          setDailySplitPopover({
-                                            target: 'inline_edit',
-                                            totalAmount: amt,
-                                            anchorRect: rect,
-                                          });
-                                          setDailySplitMode('equal');
-                                          setDailySplitSearch('');
-                                          setDailySplitSelectedCols([]);
-                                        }}
-                                        className="p-1 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800 cursor-pointer"
-                                        title="Split amount across custom columns"
-                                      >
-                                        <Divide className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
+                                <td className="py-2 px-3 text-right whitespace-nowrap min-w-[95px]">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={editingItem.amount}
+                                    onChange={(e) =>
+                                      setEditingItem({
+                                        ...editingItem,
+                                        amount: e.target.value,
+                                      })
+                                    }
+                                    className="w-20 px-2 py-1 border border-indigo-300 dark:border-indigo-600 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-right focus:outline-none"
+                                  />
                                 </td>
                                 <td className="py-2 px-3 text-right sticky right-0 z-10 bg-indigo-50/95 dark:bg-indigo-950/95 border-l border-indigo-200 dark:border-indigo-800 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] whitespace-nowrap w-24">
                                   <div className="flex items-center justify-end gap-1">
@@ -3256,288 +3500,39 @@ export default function Expenditure({
         );
       })()}
 
-      {/* Daily Expense Split Popover */}
-      {(() => {
-        if (!dailySplitPopover || !activeDetailExpense) return null;
-
-        const customCols = activeDetailExpense.customColumns || [];
-        const searchLower = dailySplitSearch.trim().toLowerCase();
-        const filteredCols = searchLower
-          ? customCols.filter((c) => c.toLowerCase().includes(searchLower))
-          : customCols;
-
-        return createPortal(
-          <>
-            <div
-              className="fixed inset-0 z-[9998] bg-black/30 sm:bg-transparent backdrop-blur-2xs"
-              onClick={() => setDailySplitPopover(null)}
-            />
-            <div
-              ref={dailySplitPopoverRef}
-              style={getFloatingPopoverStyle(dailySplitPopover.anchorRect, 280)}
-              onClick={(e) => e.stopPropagation()}
-              className="fixed z-[9999] inset-x-3 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-auto max-w-xs sm:max-w-none sm:w-[280px] mx-auto sm:mx-0 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-3.5 text-left animate-in fade-in duration-100"
-            >
-              <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-1.5 mb-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                  <Calculator className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Split Options</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDailySplitPopover(null)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-0.5 rounded cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {customCols.length === 0 ? (
-                <div className="text-center py-3 space-y-2">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    No custom columns found.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="flex rounded-lg bg-gray-100 dark:bg-gray-700/60 p-0.5 mb-2.5 text-[11px] font-medium">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDailySplitMode('exclude');
-                        setDailySplitSelectedCols([]);
-                      }}
-                      className={`flex-1 py-1 px-1 rounded-md transition-all text-center cursor-pointer ${
-                        dailySplitMode === 'exclude'
-                          ? 'bg-white dark:bg-gray-800 text-red-600 dark:text-red-400 shadow-xs font-semibold'
-                          : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-                      }`}
-                    >
-                      1. Exclude
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDailySplitMode('include');
-                        setDailySplitSelectedCols([]);
-                      }}
-                      className={`flex-1 py-1 px-1 rounded-md transition-all text-center cursor-pointer ${
-                        dailySplitMode === 'include'
-                          ? 'bg-white dark:bg-gray-800 text-emerald-600 dark:text-emerald-400 shadow-xs font-semibold'
-                          : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-                      }`}
-                    >
-                      2. Include
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDailySplitMode('equal');
-                        setDailySplitSelectedCols([]);
-                      }}
-                      className={`flex-1 py-1 px-1 rounded-md transition-all text-center cursor-pointer ${
-                        dailySplitMode === 'equal'
-                          ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold'
-                          : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-                      }`}
-                    >
-                      3. Split All
-                    </button>
-                  </div>
-
-                  {dailySplitMode === 'equal' ? (
-                    <div className="space-y-2 py-1">
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Split ₹{dailySplitPopover.totalAmount.toFixed(2)} equally among all {customCols.length} columns (₹
-                        {customCols.length > 0
-                          ? (dailySplitPopover.totalAmount / customCols.length).toFixed(2)
-                          : '0.00'}{' '}
-                        each).
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          applyDailySplit(
-                            activeDetailExpense.id,
-                            dailySplitPopover.target,
-                            'equal',
-                            [],
-                            dailySplitPopover.totalAmount
-                          )
-                        }
-                        className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
-                      >
-                        Apply Equal Split
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {dailySplitMode === 'exclude'
-                            ? 'Check columns to EXCLUDE:'
-                            : 'Check columns to INCLUDE:'}
-                        </span>
-                        <div className="flex items-center gap-1.5 text-[10px]">
-                          <button
-                            type="button"
-                            onClick={() => setDailySplitSelectedCols([...customCols])}
-                            className="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
-                          >
-                            All
-                          </button>
-                          <span className="text-gray-300 dark:text-gray-600">|</span>
-                          <button
-                            type="button"
-                            onClick={() => setDailySplitSelectedCols([])}
-                            className="text-gray-500 hover:underline cursor-pointer"
-                          >
-                            None
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Search box for columns */}
-                      <div className="flex items-center gap-1.5 px-2 py-1 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg">
-                        <Search className="w-3 h-3 text-gray-400 flex-shrink-0" />
-                        <input
-                          type="text"
-                          placeholder="Search column or spender..."
-                          value={dailySplitSearch}
-                          onChange={(e) => setDailySplitSearch(e.target.value)}
-                          className="w-full text-xs bg-transparent text-gray-800 dark:text-gray-200 focus:outline-none"
-                        />
-                        {dailySplitSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setDailySplitSearch('')}
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                        {filteredCols.length === 0 ? (
-                          <p className="text-xxs text-gray-400 text-center py-2 italic">
-                            No matching columns
-                          </p>
-                        ) : (
-                          filteredCols.map((c) => {
-                            const isChecked = dailySplitSelectedCols.includes(c);
-                            return (
-                              <label
-                                key={c}
-                                className={`flex items-center justify-between p-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? dailySplitMode === 'exclude'
-                                      ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 font-medium'
-                                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 font-medium'
-                                    : 'bg-gray-50 dark:bg-gray-700/40 border-transparent text-gray-700 dark:text-gray-300 hover:bg-gray-100'
-                                }`}
-                              >
-                                <span className="truncate mr-2">{c}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setDailySplitSelectedCols((prev) => [...prev, c]);
-                                    } else {
-                                      setDailySplitSelectedCols((prev) =>
-                                        prev.filter((id) => id !== c)
-                                      );
-                                    }
-                                  }}
-                                  className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                                />
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      {/* Active Count and Per-Person Preview */}
-                      {(() => {
-                        const activeCount =
-                          dailySplitMode === 'exclude'
-                            ? customCols.length - dailySplitSelectedCols.length
-                            : dailySplitSelectedCols.length;
-                        const perPerson =
-                          activeCount > 0
-                            ? (dailySplitPopover.totalAmount / activeCount).toFixed(2)
-                            : '0.00';
-
-                        return (
-                          <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-xs">
-                            <span className="text-gray-500 dark:text-gray-400">
-                              {activeCount} active columns:
-                            </span>
-                            <span className="font-bold text-gray-800 dark:text-gray-100">
-                              ₹{perPerson} each
-                            </span>
-                          </div>
-                        );
-                      })()}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          applyDailySplit(
-                            activeDetailExpense.id,
-                            dailySplitPopover.target,
-                            dailySplitMode,
-                            dailySplitSelectedCols,
-                            dailySplitPopover.totalAmount
-                          )
-                        }
-                        className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
-                      >
-                        Apply Split
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </>,
-          document.body
-        );
-      })()}
-
-      {/* Full PDF Report Document Preview & Print Modal */}
+      {/* Full PDF Report Document Preview & Download Modal */}
       {showPdfPreviewModal && (
-        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-4 overflow-y-auto print:p-0 print:bg-white print:static">
-          {/* Action Control Bar (Hidden when printing) */}
-          <div className="w-full max-w-4xl bg-gray-900 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-2xl print:hidden sticky top-2 z-50">
+        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-3 sm:p-4 overflow-y-auto">
+          {/* Action Control Bar */}
+          <div className="w-full max-w-4xl bg-gray-900 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-2xl sticky top-2 z-50">
             <div className="flex items-center gap-3">
               <div className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${isCreditMode ? 'bg-emerald-600' : 'bg-indigo-600'}`}>
                 <FileText className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-bold">
-                  {isCreditMode ? 'Credit PDF Report Preview' : 'Expenditure PDF Report Preview'}
+                  {isCreditMode ? 'Credit PDF Report Preview' : 'Expense PDF Report Preview'}
                 </h3>
                 <span className="text-xs text-gray-400">
-                  {activePeriodLabel} • Overall Dashboard & Expanded Cards
+                  {activePeriodLabel} • {isCreditMode ? 'Report Credit Cards' : 'Report Expense Cards'} &amp; Detailed Details
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 ml-auto">
               <button
-                onClick={handlePrintPdf}
+                onClick={handleDownloadPdf}
                 className={`flex items-center gap-2 px-4 sm:px-5 py-2 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer ${
                   isCreditMode ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-indigo-600 hover:bg-indigo-500'
                 }`}
               >
-                <Printer className="w-4 h-4" />
-                <span>Print / Save as PDF</span>
+                <Download className="w-4 h-4" />
+                <span>Download PDF</span>
               </button>
               <button
                 onClick={() => setShowPdfPreviewModal(false)}
                 className="p-2 text-gray-400 hover:text-white rounded-xl hover:bg-gray-800 transition-colors cursor-pointer"
+                aria-label="Close preview"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3545,103 +3540,159 @@ export default function Expenditure({
           </div>
 
           {/* Printable Report Document Container */}
-          <div className="w-full max-w-4xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-6 sm:space-y-8 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
-            {/* Report Document Header */}
-            <div className={`border-b-2 pb-4 sm:pb-6 flex flex-wrap items-start justify-between gap-3 ${isCreditMode ? 'border-emerald-600' : 'border-indigo-600'}`}>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-indigo-950 uppercase">
-                  {isCreditMode ? 'TrackMyDay Credit Report' : 'TrackMyDay Expenditure Report'}
-                </h1>
-                <p className="text-xs text-gray-500 font-semibold mt-1">
-                  Period: <span className={`font-bold ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>{activePeriodLabel}</span>
-                </p>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Partner Profile:{' '}
-                  <span className="font-semibold text-gray-700 capitalize">{activePerson}</span>
-                </p>
+          <div className="w-full max-w-4xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-6 sm:space-y-8 text-gray-900">
+            {/* Report Header Above Content: Export Date (Left) | Track My Day (Center) | User Name & Logo (Right) */}
+            <div className={`border-b-2 pb-4 sm:pb-5 grid grid-cols-1 sm:grid-cols-3 items-center gap-4 ${isCreditMode ? 'border-emerald-600' : 'border-indigo-600'}`}>
+              {/* Left: Date of Report Export */}
+              <div className="text-left">
+                <span className="text-[10px] text-gray-400 block font-bold uppercase tracking-wider">
+                  Date of Export
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-gray-800 block mt-0.5">
+                  {format(new Date(), 'dd MMM yyyy, h:mm a')}
+                </span>
+                <span className={`text-[11px] font-semibold block mt-0.5 ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>
+                  {activePeriodLabel}
+                </span>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-gray-400 block font-semibold">Report Date</span>
-                <span className="text-sm font-bold text-gray-800">
-                  {format(new Date(), 'dd MMMM yyyy')}
+
+              {/* Center: Track My Day */}
+              <div className="text-left sm:text-center">
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-indigo-950">
+                  Track My Day
+                </h1>
+                <span className={`inline-block text-xs font-bold mt-0.5 ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>
+                  {isCreditMode ? 'Credit Report' : 'Daily Expense Report'}
                 </span>
-                <span className="text-[10px] text-gray-400 block mt-1">
-                  Generated from TrackMyDay App
-                </span>
+              </div>
+
+              {/* Right: User Name & Logo */}
+              <div className="flex items-center sm:justify-end gap-2.5">
+                <div className="text-left sm:text-right order-2 sm:order-1">
+                  <span className="text-[10px] text-gray-400 block font-bold uppercase tracking-wider">
+                    User
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-gray-800 block">
+                    {displayUserName}
+                  </span>
+                </div>
+                <div
+                  className="order-1 sm:order-2 w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shadow-sm ring-2 ring-white border border-gray-200 flex-shrink-0 text-white font-bold text-sm"
+                  style={{ backgroundColor: userAvatarProfile?.bgColor || '#4F46E5' }}
+                >
+                  {userAvatarProfile?.avatarType === 'photo' && userAvatarProfile.photo ? (
+                    <img
+                      src={userAvatarProfile.photo}
+                      alt={displayUserName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : userAvatarProfile?.avatarType === 'emoji' && userAvatarProfile.emoji ? (
+                    <span className="text-lg leading-none">{userAvatarProfile.emoji}</span>
+                  ) : (
+                    <span>{(userAvatarProfile?.letter || displayUserName[0] || 'U').toUpperCase()}</span>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* SECTION 1: Overall Dashboard & Breakdown Table */}
+            {/* SECTION 1: Report Expense / Credit Cards */}
             <div className="space-y-4">
-              <h2 className="text-sm font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-2 border-b border-gray-200 pb-2">
-                <PieChart className={`w-4 h-4 ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`} />
-                <span>1. Overall Dashboard Summary</span>
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                 <div className={`p-4 rounded-xl text-center border ${isCreditMode ? 'bg-emerald-50/70 border-emerald-100' : 'bg-indigo-50/70 border-indigo-100'}`}>
                   <span className="text-xs text-gray-500 font-bold uppercase block">
-                    {isCreditMode ? 'Total Credit' : 'Total Spent'}
+                    {isCreditMode ? 'Total Credit' : 'Total Expense'}
                   </span>
                   <span className={`text-2xl font-black mt-1 block ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`}>
-                    ₹{totalSpentAll.toFixed(2)}
+                    ₹{totalSpentAll.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="bg-purple-50/70 border border-purple-100 p-4 rounded-xl text-center">
-                  <span className="text-xs text-gray-500 font-bold uppercase block">Total Cards</span>
-                  <span className="text-2xl font-black text-purple-600 mt-1 block">
+                <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-center">
+                  <span className="text-xs text-gray-500 font-bold uppercase block">
+                    {isCreditMode ? 'Report Credit Cards' : 'Report Expense Cards'}
+                  </span>
+                  <span className="text-2xl font-black text-slate-800 mt-1 block">
                     {filteredExpenses.length}
                   </span>
                 </div>
-                <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-xl text-center">
-                  <span className="text-xs text-gray-500 font-bold uppercase block">Category Count</span>
-                  <span className="text-2xl font-black text-emerald-600 mt-1 block">
-                    {Object.keys(categoryTotals).length}
+                <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-center">
+                  <span className="text-xs text-gray-500 font-bold uppercase block">Total Entries</span>
+                  <span className="text-2xl font-black text-slate-800 mt-1 block">
+                    {filteredExpenses.reduce((sum, exp) => sum + getExpenseFilteredItems(exp).length, 0)}
                   </span>
                 </div>
               </div>
 
-              {/* Category Breakdown Table */}
+              <h2 className="text-sm font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-2 border-b border-gray-200 pb-2 pt-1">
+                <PieChart className={`w-4 h-4 ${isCreditMode ? 'text-emerald-600' : 'text-indigo-600'}`} />
+                <span>{isCreditMode ? '1. Report Credit Cards' : '1. Report Expense Cards'}</span>
+              </h2>
+
+              {/* Report Cards Summary Table */}
               <div className="overflow-x-auto border border-gray-200 rounded-xl">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-gray-100 text-gray-600 font-bold uppercase">
                     <tr>
+                      <th className="py-2.5 px-4">Card Name</th>
                       <th className="py-2.5 px-4">Category</th>
+                      <th className="py-2.5 px-4 text-center">Entries</th>
                       <th className="py-2.5 px-4 text-right">Amount (₹)</th>
-                      <th className="py-2.5 px-4 text-right">% Breakdown</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {Object.entries(categoryTotals).map(([cat, amt]) => {
-                      const pct = totalSpentAll > 0 ? (amt / totalSpentAll) * 100 : 0;
-                      return (
-                        <tr key={cat}>
-                          <td className="py-2 px-4 font-semibold text-gray-800">{cat}</td>
-                          <td className="py-2 px-4 text-right font-bold text-gray-900">
-                            ₹{amt.toFixed(2)}
-                          </td>
-                          <td className="py-2 px-4 text-right text-gray-500">{pct.toFixed(1)}%</td>
-                        </tr>
-                      );
-                    })}
+                    {filteredExpenses.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-gray-400 italic">
+                          {isCreditMode
+                            ? 'No credit cards recorded for this period.'
+                            : 'No expense cards recorded for this period.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredExpenses.map((exp) => {
+                        const cardItems = getExpenseFilteredItems(exp);
+                        const cardTotal = getExpenseTotal(exp);
+                        return (
+                          <tr key={exp.id}>
+                            <td className="py-2 px-4 font-semibold text-gray-800">
+                              <span className="mr-1.5">{exp.icon || (isCreditMode ? '💰' : '🍔')}</span>
+                              {exp.description}
+                            </td>
+                            <td className="py-2 px-4 text-gray-600">{exp.category || 'General'}</td>
+                            <td className="py-2 px-4 text-center text-gray-500">{cardItems.length}</td>
+                            <td className="py-2 px-4 text-right font-bold text-gray-900">
+                              ₹{cardTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
+                  {filteredExpenses.length > 0 && (
+                    <tfoot className={`font-bold ${isCreditMode ? 'bg-emerald-50/70 text-emerald-900' : 'bg-indigo-50/70 text-indigo-950'}`}>
+                      <tr>
+                        <td className="py-2.5 px-4" colSpan={2}>Total</td>
+                        <td className="py-2.5 px-4 text-center">
+                          {filteredExpenses.reduce((sum, exp) => sum + getExpenseFilteredItems(exp).length, 0)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          ₹{totalSpentAll.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             </div>
 
-            {/* SECTION 2: Expanded Cards & Itemized Tables */}
-            <div className="space-y-6">
+            {/* SECTION 2: Detailed Details */}
+            <div className="space-y-5">
               <h2 className="text-sm font-extrabold text-gray-800 uppercase tracking-wider flex items-center gap-2 border-b border-gray-200 pb-2">
                 {isCreditMode ? (
                   <Wallet className="w-4 h-4 text-emerald-600" />
                 ) : (
                   <Receipt className="w-4 h-4 text-indigo-600" />
                 )}
-                <span>
-                  {isCreditMode
-                    ? '2. Expanded Credit Cards & Detail Entries'
-                    : '2. Expanded Expense Cards & Detail Entries'}
-                </span>
+                <span>2. Detailed Details</span>
               </h2>
 
               {filteredExpenses.length === 0 ? (

@@ -725,7 +725,7 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
 
             {/* Expanded content */}
             {isCategoryExpanded(category.id) && (
-              <div className="p-5">
+              <div className="p-3 sm:p-5">
                 {category.entries.length === 0 ? (
                   <div className="text-center py-8 text-gray-400 dark:text-gray-500">
                     <p className="text-sm">No entries yet. Click "Add Entry" to start tracking.</p>

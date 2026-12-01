@@ -438,29 +438,29 @@ export default function CalendarView({
   return (
     <div className="space-y-6">
       {/* Top Header Bar: View Toggle & Save Button */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-700 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 border-b border-gray-200 dark:border-gray-700 pb-3 sm:pb-4">
         {/* Toggle Switcher: Calendar View vs Events View */}
         <div className="flex items-center p-1 bg-gray-100/90 dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700">
           <button
             onClick={() => setViewMode('calendar')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
               viewMode === 'calendar'
                 ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
             }`}
           >
-            <CalendarIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <CalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
             <span>{t('calendarView', lang)}</span>
           </button>
           <button
             onClick={() => setViewMode('events')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
               viewMode === 'events'
                 ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
             }`}
           >
-            <ListFilter className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <ListFilter className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
             <span>{t('eventsListView', lang)}</span>
             <span className="bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">
               {cleanEvents.length}
@@ -472,17 +472,17 @@ export default function CalendarView({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={handleImportSacredEvents}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm transition-all cursor-pointer"
             title={t('importSacredEventsTooltip', lang)}
           >
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 animate-pulse" />
             <span>{t('importSacredEvents', lang)}</span>
           </button>
 
           <button
             onClick={handleSave}
             disabled={!hasUnsavedChanges}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               showSaved
                 ? 'bg-green-100 text-green-700 border border-green-300 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800'
                 : hasUnsavedChanges
@@ -490,7 +490,7 @@ export default function CalendarView({
                   : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
           >
-            <Save className="w-4 h-4" />
+            <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             {showSaved ? t('saved', lang) : hasUnsavedChanges ? t('saveCalendar', lang) : t('allSaved', lang)}
           </button>
         </div>
@@ -594,11 +594,16 @@ export default function CalendarView({
 
                 {/* Popover Menu listing all 2026 dates */}
                 {isOpen && (
-                  <div
-                    ref={tithiMenuRef}
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute top-full left-0 mt-2 z-50 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl p-2.5 space-y-1 text-left animate-in fade-in zoom-in-95 duration-150 max-h-80 overflow-y-auto"
-                  >
+                  <>
+                    <div
+                      className="fixed inset-0 bg-black/40 z-40 sm:hidden backdrop-blur-xs"
+                      onClick={() => setActiveTithiMenu(null)}
+                    />
+                    <div
+                      ref={tithiMenuRef}
+                      onClick={(e) => e.stopPropagation()}
+                      className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-auto sm:absolute sm:top-full sm:left-0 sm:mt-2 z-50 max-w-xs sm:max-w-none sm:w-72 mx-auto sm:mx-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl p-2.5 space-y-1 text-left animate-in fade-in zoom-in-95 duration-150 max-h-80 overflow-y-auto touch-scroll"
+                    >
                     <div className="flex items-center justify-between px-2 py-1.5 border-b border-gray-100 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-800 z-10">
                       <span className="text-xs font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
                         <span className="text-base">{tithi.icon}</span>
@@ -641,6 +646,7 @@ export default function CalendarView({
                       })}
                     </div>
                   </div>
+                  </>
                 )}
               </div>
             );
@@ -799,7 +805,7 @@ export default function CalendarView({
           {/* Compact Grid & Add Event Form in SAME ROW */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column (6 cols): Compact Month Calendar Grid */}
-            <div className="lg:col-span-6 bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-4">
+            <div className="lg:col-span-6 bg-white dark:bg-gray-800 rounded-2xl p-3 sm:p-5 border border-gray-200 dark:border-gray-700 shadow-sm space-y-3 sm:space-y-4">
               {/* Month Header Navigation */}
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
                 <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-gray-100 flex items-center gap-2">
@@ -871,20 +877,20 @@ export default function CalendarView({
                     >
                       {/* Date Number Top Left */}
                       <span
-                        className={`text-xs font-extrabold leading-none z-10 ${
+                        className={`text-[11px] sm:text-xs font-extrabold leading-none z-10 ${
                           isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-800 dark:text-gray-200'
                         }`}
                       >
                         {format(day, 'd')}
                       </span>
 
-                      {/* Main Event Day Icons - Larger, Centered in Date Cell */}
+                      {/* Main Event Day Icons - Centered in Date Cell */}
                       {mainEventItems.length > 0 && (
-                        <div className="absolute inset-0 flex items-center justify-center gap-1 z-0 pt-2 pointer-events-none">
+                        <div className="absolute inset-0 flex items-center justify-center gap-0.5 sm:gap-1 z-0 pt-2 pointer-events-none">
                           {mainEventItems.slice(0, 2).map((ev) => (
                             <span
                               key={ev.id}
-                              className="text-base sm:text-xl font-bold leading-none transform hover:scale-125 transition-transform filter drop-shadow-2xs"
+                              className="text-sm sm:text-xl font-bold leading-none transform hover:scale-125 transition-transform filter drop-shadow-2xs"
                               title={`🎯 ${ev.icon || '📌'} ${ev.title} (Main Event Day)`}
                             >
                               {ev.icon || '📌'}

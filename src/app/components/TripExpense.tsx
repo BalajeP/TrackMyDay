@@ -1216,7 +1216,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                   {/* Trip Card Header */}
                   <div
                     onClick={() => toggleTripExpanded(trip.id)}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-5 py-4 bg-gray-50/70 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-700 gap-3 group/header cursor-pointer select-none"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-3.5 sm:px-5 py-3 sm:py-4 bg-gray-50/70 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-700 gap-2.5 sm:gap-3 group/header cursor-pointer select-none"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <div
@@ -1403,7 +1403,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
 
                   {/* Trip Table Content */}
                   {isTripExpanded(trip) && (
-                    <div className="p-4">
+                    <div className="p-2.5 sm:p-4">
                       {trip.entries.length === 0 ? (
                         <div className="text-center py-8 text-gray-400 dark:text-gray-500">
                           <p className="text-xs">No expenses entered for this trip. Click "Add Row" to start.</p>

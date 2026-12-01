@@ -518,19 +518,19 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
   return (
     <div className="space-y-4">
       {/* Header with Export PDF Report & Save */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <button
           onClick={() => setShowPdfPreviewModal(true)}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm transition-all"
+          className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm transition-all cursor-pointer"
         >
-          <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+          <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
           <span>Export PDF Report</span>
         </button>
 
         <button
           onClick={handleSave}
           disabled={!hasUnsavedChanges}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
             showSaved
               ? 'bg-green-100 text-green-700 border border-green-300'
               : hasUnsavedChanges
@@ -538,24 +538,24 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                 : 'bg-gray-100 text-gray-400 cursor-not-allowed'
           }`}
         >
-          <Save className="w-4 h-4" />
+          <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           {showSaved ? 'Saved!' : hasUnsavedChanges ? 'Save Meals' : 'All Saved'}
         </button>
       </div>
 
       {/* Week nav */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
         <button onClick={() => setWeekStart(subWeeks(weekStart, 1))}
-          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors">
+          className="p-1.5 sm:p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">
           <ChevronLeft className="w-4 h-4 text-gray-600 dark:text-gray-300" />
         </button>
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 min-w-[180px] text-center">{weekLabel}</span>
+        <span className="text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 min-w-[140px] sm:min-w-[180px] text-center">{weekLabel}</span>
         <button onClick={() => setWeekStart(addWeeks(weekStart, 1))}
-          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors">
+          className="p-1.5 sm:p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">
           <ChevronRight className="w-4 h-4 text-gray-600 dark:text-gray-300" />
         </button>
         <button onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))}
-          className="px-3 py-1.5 text-xs bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors">
+          className="px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer">
           This week
         </button>
       </div>
@@ -574,14 +574,14 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="sticky left-0 z-20 bg-gray-50 dark:bg-gray-900 border-r border-b border-gray-200 dark:border-gray-700 px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide min-w-[100px] align-top">
+                <th className="sticky left-0 z-20 bg-gray-50 dark:bg-gray-900 border-r border-b border-gray-200 dark:border-gray-700 px-2.5 sm:px-4 py-2.5 sm:py-3 text-left text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide min-w-[82px] sm:min-w-[100px] align-top">
                   Day
                 </th>
                 {MEAL_COLUMNS.map((col) => {
                   const styles = COL_STYLES[col.color];
                   return (
                     <th key={col.key}
-                      className={`border-b border-r border-gray-200 dark:border-gray-700 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide min-w-[160px] align-top ${styles.header}`}>
+                      className={`border-b border-r border-gray-200 dark:border-gray-700 px-2.5 sm:px-3 py-2 text-left text-[11px] sm:text-xs font-semibold uppercase tracking-wide min-w-[138px] sm:min-w-[160px] align-top ${styles.header}`}>
                       <span>{col.label}</span>
                       <ColumnListManager
                         label={col.label} color={col.color}
@@ -602,8 +602,8 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                 const stickyBg = todayRow ? 'bg-indigo-50 dark:bg-indigo-950/80' : i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-900';
                 return (
                   <tr key={dateStr} className={`${rowBg} hover:bg-indigo-50/30 dark:hover:bg-gray-700/50 transition-colors`}>
-                    <td className={`sticky left-0 z-10 border-r border-b border-gray-100 dark:border-gray-700 px-4 py-3 align-top ${stickyBg}`}>
-                      <div className={`font-semibold text-sm ${todayRow ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-800 dark:text-gray-200'}`}>
+                    <td className={`sticky left-0 z-10 border-r border-b border-gray-100 dark:border-gray-700 px-2.5 sm:px-4 py-2.5 sm:py-3 align-top ${stickyBg}`}>
+                      <div className={`font-semibold text-xs sm:text-sm ${todayRow ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-800 dark:text-gray-200'}`}>
                         {format(day, 'EEEE')}
                       </div>
                       <div className={`text-xs mt-0.5 ${todayRow ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}>
@@ -636,27 +636,27 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
 
       {/* PDF Report Export Modal */}
       {showPdfPreviewModal && (
-        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-4 overflow-y-auto print:p-0 print:bg-white print:static">
+        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-start p-2.5 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static">
           {/* Action Control Bar (Hidden when printing) */}
-          <div className="w-full max-w-5xl bg-gray-900 text-white rounded-2xl p-4 mb-4 flex items-center justify-between shadow-2xl print:hidden sticky top-2 z-50">
-            <div className="flex items-center gap-3">
-              <FileText className="w-5 h-5 text-indigo-400" />
+          <div className="w-full max-w-5xl bg-gray-900 text-white rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl print:hidden sticky top-2 z-50">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <FileText className="w-5 h-5 text-indigo-400 shrink-0" />
               <div>
-                <h3 className="font-semibold text-sm text-white">Meal Schedule Report Preview</h3>
-                <p className="text-xs text-gray-400">{weekLabel}</p>
+                <h3 className="font-semibold text-xs sm:text-sm text-white">Meal Schedule Report Preview</h3>
+                <p className="text-[11px] sm:text-xs text-gray-400">{weekLabel}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto">
               <button
                 onClick={() => window.print()}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors shadow-lg shadow-indigo-600/30"
+                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-lg shadow-indigo-600/30 cursor-pointer"
               >
-                <Printer className="w-4 h-4" />
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Print / Save as PDF</span>
               </button>
               <button
                 onClick={() => setShowPdfPreviewModal(false)}
-                className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+                className="p-1.5 sm:p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors cursor-pointer"
                 title="Close preview"
               >
                 <X className="w-5 h-5" />
@@ -665,12 +665,12 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
           </div>
 
           {/* Printable Document Body */}
-          <div className="w-full max-w-5xl bg-white rounded-2xl border border-gray-200 p-8 shadow-2xl space-y-6 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
+          <div className="w-full max-w-5xl bg-white rounded-2xl border border-gray-200 p-4 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 print:shadow-none print:border-none print:p-0 print:w-full text-gray-900">
             {/* Report Document Header */}
-            <div className="flex items-center justify-between border-b border-gray-200 pb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4 sm:pb-6">
               <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Weekly Meal Schedule & Nutrition Report</h1>
-                <p className="text-sm font-medium text-gray-500 mt-1">Week of: <span className="text-gray-900 font-semibold">{weekLabel}</span></p>
+                <h1 className="text-lg sm:text-2xl font-bold text-gray-900 tracking-tight">Weekly Meal Schedule & Nutrition Report</h1>
+                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Week of: <span className="text-gray-900 font-semibold">{weekLabel}</span></p>
                 <p className="text-xs text-gray-400 mt-0.5">Profile: {activePerson === 'partner1' ? partner1Name : activePerson === 'partner2' ? partner2Name : 'Both Partners'}</p>
               </div>
               <div className="text-right">
@@ -682,27 +682,27 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
             </div>
 
             {/* Weekly Summary Cards */}
-            <div className="grid grid-cols-4 gap-4">
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 text-center">
-                <span className="block text-2xl font-bold text-gray-800">{weekStats.totalPlanned}</span>
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Items</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
+              <div className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-gray-800">{weekStats.totalPlanned}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-gray-500 uppercase tracking-wider">Total Items</span>
               </div>
-              <div className="bg-green-50 p-4 rounded-xl border border-green-200 text-center">
-                <span className="block text-2xl font-bold text-green-700">{weekStats.totalCooked}</span>
-                <span className="text-xs font-medium text-green-600 uppercase tracking-wider">Home Cooked</span>
+              <div className="bg-green-50 p-3 sm:p-4 rounded-xl border border-green-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-green-700">{weekStats.totalCooked}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-green-600 uppercase tracking-wider">Home Cooked</span>
               </div>
-              <div className="bg-amber-50 p-4 rounded-xl border border-amber-200 text-center">
-                <span className="block text-2xl font-bold text-amber-700">{weekStats.totalChanged}</span>
-                <span className="text-xs font-medium text-amber-600 uppercase tracking-wider">Changed Meals</span>
+              <div className="bg-amber-50 p-3 sm:p-4 rounded-xl border border-amber-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-amber-700">{weekStats.totalChanged}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-amber-600 uppercase tracking-wider">Changed Meals</span>
               </div>
-              <div className="bg-purple-50 p-4 rounded-xl border border-purple-200 text-center">
-                <span className="block text-2xl font-bold text-purple-700">{weekStats.totalAteOut}</span>
-                <span className="text-xs font-medium text-purple-600 uppercase tracking-wider">Ate Out</span>
+              <div className="bg-purple-50 p-3 sm:p-4 rounded-xl border border-purple-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-purple-700">{weekStats.totalAteOut}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-purple-600 uppercase tracking-wider">Ate Out</span>
               </div>
             </div>
 
             {/* Report Table */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <div className="border border-gray-200 rounded-xl overflow-x-auto touch-scroll">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-gray-100 text-gray-700 font-semibold border-b border-gray-200 uppercase tracking-wider">
                   <tr>
