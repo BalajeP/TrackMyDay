@@ -313,27 +313,86 @@ export function useAuth() {
     await mainAuthService.signOut();
   };
 
-  const resetPassword = async (email: string, newPassword: string): Promise<boolean> => {
+  const sendPasswordResetOtp = async (
+    email: string
+  ): Promise<{ success: boolean; expiresInSeconds?: number; message?: string; error?: string }> => {
     setError(null);
     try {
-      const { data, error } = await supabase.rpc('reset_user_password', {
-        user_email: email,
-        new_password: newPassword,
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_otp', email }),
       });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success) {
+        const msg = result?.error || 'Failed to send recovery code.';
+        setError(msg);
+        return { success: false, error: msg };
+      }
+      return {
+        success: true,
+        expiresInSeconds: result.expiresInSeconds || 180,
+        message: result.message,
+      };
+    } catch (err) {
+      const msg = `Failed to send recovery code: ${err instanceof Error ? err.message : String(err)}`;
+      setError(msg);
+      return { success: false, error: msg };
+    }
+  };
 
-      if (error) {
-        setError(error.message);
+  const verifyPasswordResetOtp = async (
+    email: string,
+    code: string
+  ): Promise<{ valid: boolean; resetToken?: string; error?: string }> => {
+    setError(null);
+    try {
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_otp', email, code }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.valid || !result?.resetToken) {
+        const msg = result?.error || 'Invalid or expired recovery code.';
+        setError(msg);
+        return { valid: false, error: msg };
+      }
+      return { valid: true, resetToken: result.resetToken };
+    } catch (err) {
+      const msg = `Failed to verify recovery code: ${err instanceof Error ? err.message : String(err)}`;
+      setError(msg);
+      return { valid: false, error: msg };
+    }
+  };
+
+  const resetPasswordWithToken = async (
+    email: string,
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string
+  ): Promise<boolean> => {
+    setError(null);
+    try {
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_password',
+          email,
+          resetToken,
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success) {
+        setError(result?.error || 'Failed to reset password.');
         return false;
       }
-
-      if (!data) {
-        setError('No account found with this email address.');
-        return false;
-      }
-
       return true;
     } catch (err) {
-      setError(`Failed to reset password: ${err}`);
+      setError(`Failed to reset password: ${err instanceof Error ? err.message : String(err)}`);
       return false;
     }
   };
@@ -399,7 +458,9 @@ export function useAuth() {
     login,
     signup,
     logout,
-    resetPassword,
+    sendPasswordResetOtp,
+    verifyPasswordResetOtp,
+    resetPasswordWithToken,
     changePassword,
     clearError: () => setError(null),
     fetchAppUsers,

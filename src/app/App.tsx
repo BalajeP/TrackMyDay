@@ -1747,7 +1747,9 @@ export default function App() {
     login,
     signup,
     logout,
-    resetPassword,
+    sendPasswordResetOtp,
+    verifyPasswordResetOtp,
+    resetPasswordWithToken,
     clearError,
     fetchAppUsers,
     createAppUser,
@@ -2106,7 +2108,15 @@ export default function App() {
   if (!accessToken) {
     return (
       <PWAWrapper>
-        <AuthPage onLogin={login} onSignup={signup} onResetPassword={resetPassword} error={authError} clearError={clearError} />
+        <AuthPage
+          onLogin={login}
+          onSignup={signup}
+          onSendResetOtp={sendPasswordResetOtp}
+          onVerifyResetOtp={verifyPasswordResetOtp}
+          onResetPassword={resetPasswordWithToken}
+          error={authError}
+          clearError={clearError}
+        />
       </PWAWrapper>
     );
   }
