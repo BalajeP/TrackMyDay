@@ -39,8 +39,10 @@ import {
   LayoutGrid,
   Compass,
   ChevronRight,
+  Home as HomeIcon,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import Home, { HomePageCardInfo } from './components/Home';
 import DailyActivities from './components/DailyActivities';
 import MealSchedule from './components/MealSchedule';
 import WorkoutSchedule from './components/WorkoutSchedule';
@@ -60,7 +62,7 @@ import { startNotificationScheduler, stopNotificationScheduler } from './utils/n
 import { supabase } from '../lib/supabaseClient';
 import { APP_VERSION, APP_RELEASE_NAME } from './version';
 
-type Tab = 'activities' | 'meals' | 'workout' | 'plans' | 'expenses' | 'calendar' | 'tracking';
+type Tab = 'home' | 'activities' | 'meals' | 'workout' | 'plans' | 'expenses' | 'calendar' | 'tracking';
 type Person = 'partner1' | 'partner2' | 'both';
 type AvatarType = 'letter' | 'emoji' | 'photo';
 type ThemeMode = 'light' | 'dark';
@@ -82,6 +84,7 @@ interface PartnerProfile {
   emoji?: string;
   letter: string;
   bgColor: string;
+  welcomeNote?: string;
 }
 
 const BG_COLORS = [
@@ -110,7 +113,7 @@ const DEFAULT_CONFIG: AppConfig = {
   partner1: DEFAULT_PARTNER1,
   partner2: DEFAULT_PARTNER2,
   activePerson: 'partner1',
-  activeTab: 'activities',
+  activeTab: 'home',
 };
 
 const COMPONENT_OPTIONS: { id: Tab; label: string }[] = [
@@ -147,6 +150,7 @@ function SettingsModal({
   userProfile,
   partner1,
   onUpdateProfileName,
+  onUpdateWelcomeNote,
   onOpenAvatarPicker,
   onSendResetOtp,
   onVerifyResetOtp,
@@ -166,6 +170,7 @@ function SettingsModal({
   userProfile: AppUserProfile | null;
   partner1: PartnerProfile;
   onUpdateProfileName: (newName: string) => void;
+  onUpdateWelcomeNote: (note: string) => void;
   onOpenAvatarPicker: () => void;
   onSendResetOtp: (
     email: string
@@ -194,6 +199,8 @@ function SettingsModal({
   // Account Info edit state
   const [profileNameInput, setProfileNameInput] = useState(partner1.name || userProfile?.name || '');
   const [profileNameSaved, setProfileNameSaved] = useState(false);
+  const [welcomeNoteInput, setWelcomeNoteInput] = useState(partner1.welcomeNote || '');
+  const [welcomeNoteSaved, setWelcomeNoteSaved] = useState(false);
 
   // Change Password completion banner state
   const [passSuccess, setPassSuccess] = useState<string | null>(null);
@@ -390,6 +397,19 @@ function SettingsModal({
     }
   };
 
+  const handleSaveWelcomeNote = () => {
+    onUpdateWelcomeNote(welcomeNoteInput.trim());
+    setWelcomeNoteSaved(true);
+    setTimeout(() => setWelcomeNoteSaved(false), 2000);
+  };
+
+  const handleResetWelcomeNote = () => {
+    setWelcomeNoteInput('');
+    onUpdateWelcomeNote('');
+    setWelcomeNoteSaved(true);
+    setTimeout(() => setWelcomeNoteSaved(false), 2000);
+  };
+
   const sidebarItems = [
     { id: 'account' as const, label: 'Account Info', icon: User },
     { id: 'theme' as const, label: 'Appearance & Theme', icon: Sun },
@@ -558,6 +578,42 @@ function SettingsModal({
                       >
                         {profileNameSaved ? 'Saved! ✓' : 'Save Name'}
                       </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                      Home Welcome Note
+                    </label>
+                    <input
+                      type="text"
+                      value={welcomeNoteInput}
+                      onChange={(e) => setWelcomeNoteInput(e.target.value)}
+                      placeholder={`welcome Dude "${profileNameInput || partner1.name || 'User'}" TrackMyDude`}
+                      className="w-full px-3 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-400"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                      <p className="text-[10px] text-gray-400">
+                        Leave blank to use default: welcome Dude "{profileNameInput || partner1.name || 'User'}" TrackMyDude
+                      </p>
+                      <div className="flex items-center gap-2 ml-auto">
+                        {welcomeNoteInput && (
+                          <button
+                            type="button"
+                            onClick={handleResetWelcomeNote}
+                            className="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                          >
+                            Reset Default
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleSaveWelcomeNote}
+                          className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                        >
+                          {welcomeNoteSaved ? 'Saved! ✓' : 'Save Welcome Note'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1551,11 +1607,11 @@ function FloatingSemiCircleMenu({
 
   const { x: cx, y: cy } = anchorOrigin;
   // Radius adapting gracefully to mobile viewports
-  const R = typeof window !== 'undefined' && window.innerWidth < 400 ? 104 : 116;
+  const R = typeof window !== 'undefined' && window.innerWidth < 400 ? 120 : 132;
 
-  // Fan out semi-circle from top-right (-28deg) to straight down (+92deg)
-  const startAngle = -28;
-  const endAngle = 92;
+  // Fan out semi-circle from top-right (-34deg) to straight down (+94deg)
+  const startAngle = -34;
+  const endAngle = 94;
 
   const items = tabs.map((tab, idx) => {
     const angleDeg =
@@ -1879,8 +1935,14 @@ export default function App() {
     else currentSaveFnRef.current = null;
   }, []);
 
-  const { partner1, activeTab } = config;
+  const { partner1 } = config;
+  const [activeTab, setActiveTabState] = useState<Tab>('home');
   const activePerson = 'partner1' as Person;
+
+  // Always land on Home first whenever user logs in or switches session
+  useEffect(() => {
+    setActiveTabState('home');
+  }, [accessToken]);
 
   const setPartner1 = (p: PartnerProfile) => {
     setConfig((s) => ({ ...s, partner1: p }));
@@ -1889,12 +1951,11 @@ export default function App() {
   const commitTabChange = (t: Tab) => {
     setCurrentTabHasUnsaved(false);
     currentSaveFnRef.current = null;
-    setConfig((s) => ({ ...s, activeTab: t }));
-    setTimeout(saveConfig, 0);
+    setActiveTabState(t);
   };
 
   const setActiveTab = (t: Tab) => {
-    if (currentTabHasUnsaved && t !== config.activeTab) {
+    if (currentTabHasUnsaved && t !== activeTab) {
       setPendingTab(t);
     } else {
       commitTabChange(t);
@@ -1912,6 +1973,15 @@ export default function App() {
   };
 
   const allTabs: PageNavItem[] = useMemo(() => [
+    {
+      id: 'home' as Tab,
+      label: t('home', lang),
+      icon: HomeIcon,
+      desc: lang === 'ta' ? 'முகப்பு & அனைத்து பக்க சுருக்கம்' : lang === 'hi' ? 'होम और सभी पेज सारांश' : 'Welcome hub, clock & page summaries',
+      color: 'indigo',
+      bgClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800',
+      activeBg: 'bg-indigo-600 text-white',
+    },
     {
       id: 'activities' as Tab,
       label: t('activities', lang),
@@ -1977,19 +2047,29 @@ export default function App() {
     },
   ], [lang]);
 
-  // Component access control filtering for sub-users
+  // Component access control filtering for sub-users (Home is always accessible as first page)
   const allowedComponents = userProfile?.allowedComponents || ['expenses', 'activities', 'tracking', 'meals', 'workout', 'plans', 'calendar'];
   const allowedTripIds = userProfile?.allowedTripIds || ['*'];
-  const tabs = allTabs.filter((tab) => allowedComponents.includes(tab.id));
+  const tabs = useMemo(
+    () => allTabs.filter((tab) => tab.id === 'home' || allowedComponents.includes(tab.id)),
+    [allTabs, allowedComponents]
+  );
+  const homePageCards = useMemo(
+    () =>
+      tabs.filter(
+        (tab): tab is PageNavItem & { id: HomePageCardInfo['id'] } => tab.id !== 'home'
+      ),
+    [tabs]
+  );
   const isReadOnly = userProfile?.accessLevel === 'view_only';
 
-  // Ensure current active tab is permitted for user, otherwise switch to first allowed tab
+  // Ensure current active tab is permitted for user, otherwise return to Home
   useEffect(() => {
-    if (tabs.length > 0 && !allowedComponents.includes(config.activeTab)) {
-      const fallbackTab = (tabs[0]?.id || 'expenses') as Tab;
-      setConfig((s) => ({ ...s, activeTab: fallbackTab }));
+    const permittedIds = tabs.map((tab) => tab.id);
+    if (permittedIds.length > 0 && !permittedIds.includes(activeTab)) {
+      setActiveTabState('home');
     }
-  }, [allowedComponents, config.activeTab, setConfig, tabs]);
+  }, [activeTab, tabs]);
 
   const sharedProps = {
     activePerson,
@@ -2290,6 +2370,16 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'home' && (
+          <Home
+            userProfile={userProfile}
+            activeUserProfile={activeUserProfile}
+            activePerson={activePerson}
+            pages={homePageCards}
+            onNavigate={(pageId) => setActiveTab(pageId)}
+            onOpenAccountSettings={() => setShowSettingsModal(true)}
+          />
+        )}
         {activeTab === 'activities' && allowedComponents.includes('activities') && <DailyActivities {...sharedProps} trackingReminders={trackingReminders} onUpdateTrackingReminders={updateTrackingReminders} onUnsavedChanges={handleUnsavedChanges} />}
         {activeTab === 'meals'      && allowedComponents.includes('meals')      && <MealSchedule {...sharedProps} onUnsavedChanges={handleUnsavedChanges} />}
         {activeTab === 'workout'    && allowedComponents.includes('workout')    && <WorkoutSchedule {...sharedProps} onUnsavedChanges={handleUnsavedChanges} />}
@@ -2368,6 +2458,9 @@ export default function App() {
           partner1={activeUserProfile}
           onUpdateProfileName={(newName) => {
             handleSaveTenantProfile({ ...activeUserProfile, name: newName });
+          }}
+          onUpdateWelcomeNote={(note) => {
+            handleSaveTenantProfile({ ...activeUserProfile, welcomeNote: note });
           }}
           onOpenAvatarPicker={() => setEditingPartner('partner1')}
           onSendResetOtp={sendPasswordResetOtp}

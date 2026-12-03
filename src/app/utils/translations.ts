@@ -18,6 +18,7 @@ export interface TranslationDictionary {
   howItWorks: string;
 
   // Tabs
+  home: string;
   activities: string;
   tracking: string;
   meals: string;
@@ -91,6 +92,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     userGuide: 'User Guide',
     howItWorks: 'How It Works / Assist',
 
+    home: 'Home',
     activities: 'Activities',
     tracking: 'Tracking',
     meals: 'Meals',
@@ -161,6 +163,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     userGuide: 'பயனர் வழிகாட்டி',
     howItWorks: 'எவ்வாறு செயல்படுகிறது / உதவி',
 
+    home: 'முகப்பு',
     activities: 'செயல்பாடுகள்',
     tracking: 'கண்காணிப்பு',
     meals: 'உணவு',
@@ -231,6 +234,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     userGuide: 'उपयोगकर्ता गाइड',
     howItWorks: 'यह कैसे काम करता है / सहायता',
 
+    home: 'होम',
     activities: 'गतिविधियां',
     tracking: 'ट्रैकिंग',
     meals: 'भोजन',
