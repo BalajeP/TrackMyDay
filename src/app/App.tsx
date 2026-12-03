@@ -49,6 +49,7 @@ import Expenditure from './components/Expenditure';
 import CalendarView from './components/CalendarView';
 import Tracking from './components/Tracking';
 import AuthPage from './components/AuthPage';
+import OtpPasswordResetFlow from './components/OtpPasswordResetFlow';
 import PWAWrapper from './components/PWAWrapper';
 import UserGuideModal from './components/UserGuideModal';
 import { useAuth, AppUserRecord, AppUserProfile } from './hooks/useAuth';
@@ -147,7 +148,9 @@ function SettingsModal({
   partner1,
   onUpdateProfileName,
   onOpenAvatarPicker,
-  changePassword,
+  onSendResetOtp,
+  onVerifyResetOtp,
+  onResetPassword,
   logout,
   fetchAppUsers,
   createAppUser,
@@ -164,7 +167,19 @@ function SettingsModal({
   partner1: PartnerProfile;
   onUpdateProfileName: (newName: string) => void;
   onOpenAvatarPicker: () => void;
-  changePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  onSendResetOtp: (
+    email: string
+  ) => Promise<{ success: boolean; expiresInSeconds?: number; message?: string; error?: string }>;
+  onVerifyResetOtp: (
+    email: string,
+    code: string
+  ) => Promise<{ valid: boolean; resetToken?: string; error?: string }>;
+  onResetPassword: (
+    email: string,
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string
+  ) => Promise<boolean>;
   logout: () => Promise<void>;
   fetchAppUsers: () => Promise<AppUserRecord[]>;
   createAppUser: (newUser: Omit<AppUserRecord, 'id'>) => Promise<{ success: boolean; error?: string }>;
@@ -180,13 +195,8 @@ function SettingsModal({
   const [profileNameInput, setProfileNameInput] = useState(partner1.name || userProfile?.name || '');
   const [profileNameSaved, setProfileNameSaved] = useState(false);
 
-  // Change Password state
-  const [newPass, setNewPass] = useState('');
-  const [confirmPass, setConfirmPass] = useState('');
-  const [showPassModal, setShowPassModal] = useState(false);
-  const [passError, setPassError] = useState<string | null>(null);
+  // Change Password completion banner state
   const [passSuccess, setPassSuccess] = useState<string | null>(null);
-  const [changingPass, setChangingPass] = useState(false);
 
   // User Management State
   const [usersList, setUsersList] = useState<AppUserRecord[]>([]);
@@ -377,41 +387,6 @@ function SettingsModal({
       onUpdateProfileName(profileNameInput.trim());
       setProfileNameSaved(true);
       setTimeout(() => setProfileNameSaved(false), 2000);
-    }
-  };
-
-  const handleRequestPasswordChange = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPassError(null);
-    setPassSuccess(null);
-    if (!newPass || newPass.length < 4) {
-      setPassError('Password must be at least 4 characters long.');
-      return;
-    }
-    if (newPass !== confirmPass) {
-      setPassError('New password and confirmation password do not match.');
-      return;
-    }
-    setShowPassModal(true);
-  };
-
-  const handleConfirmPasswordChange = async () => {
-    setChangingPass(true);
-    setPassError(null);
-    try {
-      const res = await changePassword(newPass);
-      if (!res.success) {
-        setPassError(res.error || 'Failed to update password.');
-        setShowPassModal(false);
-      } else {
-        setPassSuccess('Password updated successfully! Logging out...');
-        setShowPassModal(false);
-        setTimeout(async () => {
-          await logout();
-        }, 800);
-      }
-    } finally {
-      setChangingPass(false);
     }
   };
 
@@ -670,58 +645,30 @@ function SettingsModal({
                     <span>Change Account Password</span>
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    Update your account password. Confirming will sign you out so you can log in with your new password.
+                    Verify your email with a 6-digit recovery code first. Once updated, you will be signed out so you can log in with your new password.
                   </p>
                 </div>
 
-                {passError && (
-                  <div className="p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-2 text-xs text-red-700 dark:text-red-300">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    <span>{passError}</span>
-                  </div>
-                )}
-                {passSuccess && (
-                  <div className="p-3 bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 rounded-xl flex items-center gap-2 text-xs text-green-700 dark:text-green-300">
+                {passSuccess ? (
+                  <div className="p-3.5 bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 rounded-xl flex items-center gap-2 text-xs font-medium text-green-700 dark:text-green-300">
                     <Check className="w-4 h-4 flex-shrink-0" />
                     <span>{passSuccess}</span>
                   </div>
+                ) : (
+                  <OtpPasswordResetFlow
+                    presetEmail={userProfile?.email}
+                    submitLabel="Change Password & Log Out"
+                    onSendResetOtp={onSendResetOtp}
+                    onVerifyResetOtp={onVerifyResetOtp}
+                    onResetPassword={onResetPassword}
+                    onSuccess={() => {
+                      setPassSuccess('Password updated successfully! Logging out...');
+                      setTimeout(async () => {
+                        await logout();
+                      }, 900);
+                    }}
+                  />
                 )}
-
-                <form onSubmit={handleRequestPasswordChange} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">New Password *</label>
-                    <input
-                      type="password"
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                      placeholder="Min 4 characters"
-                      required
-                      minLength={4}
-                      className="w-full px-3 py-2.5 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-400"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Confirm New Password *</label>
-                    <input
-                      type="password"
-                      value={confirmPass}
-                      onChange={(e) => setConfirmPass(e.target.value)}
-                      placeholder="Re-enter new password"
-                      required
-                      minLength={4}
-                      className="w-full px-3 py-2.5 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-400"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2"
-                  >
-                    <KeyRound className="w-4 h-4" />
-                    <span>Change Password &amp; Log Out</span>
-                  </button>
-                </form>
               </div>
             )}
 
@@ -1204,42 +1151,6 @@ function SettingsModal({
           </div>
         </div>
       </div>
-
-      {/* CONFIRMATION PROMPT FOR PASSWORD CHANGE LOGOUT */}
-      {showPassModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-gray-100 dark:border-gray-700 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-amber-600 flex-shrink-0">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-gray-100 text-sm">Confirm Password Change</h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Logout required to activate new password</p>
-              </div>
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-              Changing your password will update your credentials and log you out immediately. You will be redirected to the login screen to sign in with your new password.
-            </p>
-            <div className="flex gap-2 pt-2">
-              <button
-                onClick={handleConfirmPasswordChange}
-                disabled={changingPass}
-                className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-60"
-              >
-                {changingPass && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Confirm &amp; Log Out</span>
-              </button>
-              <button
-                onClick={() => setShowPassModal(false)}
-                className="px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -2459,7 +2370,9 @@ export default function App() {
             handleSaveTenantProfile({ ...activeUserProfile, name: newName });
           }}
           onOpenAvatarPicker={() => setEditingPartner('partner1')}
-          changePassword={changePassword}
+          onSendResetOtp={sendPasswordResetOtp}
+          onVerifyResetOtp={verifyPasswordResetOtp}
+          onResetPassword={resetPasswordWithToken}
           logout={logout}
           fetchAppUsers={fetchAppUsers}
           createAppUser={createAppUser}
