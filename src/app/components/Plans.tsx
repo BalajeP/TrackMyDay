@@ -113,21 +113,6 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
     }
   }, [hasUnsavedChanges, isLoaded, savePlans, onUnsavedChanges]);
 
-  // Auto-save changes to Supabase database so plans persist immediately
-  useEffect(() => {
-    if (isLoaded && hasUnsavedChanges) {
-      const timer = setTimeout(async () => {
-        setIsSaving(true);
-        await savePlans();
-        setIsSaving(false);
-        setShowSaved(true);
-        const resetTimer = setTimeout(() => setShowSaved(false), 2000);
-        return () => clearTimeout(resetTimer);
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [plansData, isLoaded, hasUnsavedChanges, savePlans]);
-
   // Filter out any legacy default sample plans so the user has a completely clean slate
   useEffect(() => {
     if (isLoaded && plansData.plans.some((p) => ['plan-1', 'plan-2', 'plan-3', 'plan-4'].includes(p.id))) {
@@ -453,43 +438,6 @@ export default function Plans({ accessToken, onUnsavedChanges, isReadOnly = fals
               {stats.percent}%
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={handleManualSave}
-            disabled={isReadOnly || (!hasUnsavedChanges && !showSaved && !isSaving)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ${
-              showSaved
-                ? 'bg-emerald-600 text-white'
-                : isSaving
-                ? 'bg-indigo-600 text-white opacity-80'
-                : hasUnsavedChanges
-                ? 'bg-indigo-600 hover:bg-indigo-700 text-white ring-2 ring-indigo-300 animate-pulse'
-                : 'bg-white dark:bg-gray-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700'
-            }`}
-          >
-            {isSaving ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : showSaved ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Saved ✓</span>
-              </>
-            ) : hasUnsavedChanges ? (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Save Plans</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>All Saved</span>
-              </>
-            )}
-          </button>
         </div>
       </div>
 

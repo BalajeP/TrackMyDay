@@ -4,7 +4,7 @@ import {
   X,
   Search,
   CheckCircle2,
-  Users,
+  Home,
   IndianRupee,
   Activity,
   ListChecks,
@@ -13,25 +13,17 @@ import {
   Target,
   Calendar,
   Settings,
-  Download,
-  Shield,
   Smartphone,
   ChevronRight,
   ExternalLink,
-  Sparkles,
-  Layers,
-  Clock,
-  KeyRound,
-  FileText,
   AlertCircle,
   HelpCircle,
-  Eye,
-  Check,
   Maximize2,
+  Shield,
 } from 'lucide-react';
-import { APP_VERSION } from '../version';
 
 export type GuideSectionId =
+  | 'home'
   | 'overview'
   | 'expenses'
   | 'activities'
@@ -45,10 +37,11 @@ export type GuideSectionId =
 
 interface GuideSection {
   id: GuideSectionId;
+  shortTitle: string;
   title: string;
   shortDesc: string;
   badge: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   color: string;
   screenshot?: string;
   tabTarget?: string;
@@ -59,380 +52,377 @@ interface GuideSection {
 
 export const GUIDE_SECTIONS: GuideSection[] = [
   {
-    id: 'overview',
-    title: 'App Overview & Multi-Tenant Architecture',
-    shortDesc: 'Learn the core layout, multi-tenant role system, and cloud synchronization.',
-    badge: 'Core Foundation',
-    icon: Shield,
-    color: 'from-blue-600 to-indigo-600',
+    id: 'home',
+    shortTitle: 'Home Hub',
+    title: 'Home Hub & Quick View',
+    shortDesc: 'Your starting page after every login with live clock, quotes, and synced page summaries.',
+    badge: 'Landing Hub',
+    icon: Home,
+    color: 'from-indigo-600 to-purple-600',
+    tabTarget: 'home',
     highlights: [
-      'Multi-Tenant Data Isolation: Each account has private tenant-isolated data.',
-      'Role-Based Permissions: Main Admin full control, Sub-Admin edit access, and View-Only read permissions.',
-      'Supabase PostgreSQL Cloud Backend: Real-time data persistence across all devices.',
-      'Offline PWA Engine: Works smoothly even with intermittent internet connectivity.',
+      'Always First Page: Every login opens cleanly on Home (and Home stays pinned on the mobile nav bar while scrolling tabs).',
+      'Welcome Quote & Rotating Positivity: Displays "Welcome <name>" (customizable in Settings -> Account Info) plus a fresh positive quote on each login.',
+      'Live Clock Widget: Real-time Date, Day, and Time updated every second.',
+      'Quick View Orbs & Floating Capsules: Vibrant color-coded cards showing live synced stats from every permitted page.',
     ],
     steps: [
       {
-        title: '1. Role System (Main Admin vs Sub-Users)',
-        desc: 'Main Admin has complete authority to manage app settings and create sub-tenant accounts with fine-grained access control.',
+        title: '1. Customize Your Welcome Quote',
+        desc: 'Tap the Info (i) icon beside your welcome message for instructions, then go to App Settings -> Account Info -> Home Welcome Note.',
       },
       {
-        title: '2. Component Permissions Matrix',
-        desc: 'Main Admin can assign or restrict specific tabs (Trip Expense, Meals, Habits, etc.) for each sub-user.',
+        title: '2. Read Live Page Snapshots',
+        desc: 'Quick View automatically reflects today’s habits, Meals Healthy/Junk status, monthly Expenses Spent vs In-Hand purse balance, Tracking count, Workout latest weight, Plans counts, and Calendar events.',
       },
       {
-        title: '3. Data Persistence & Real-time Auto-Save',
-        desc: 'All changes are automatically debounced and saved to the cloud database with visual status indicators.',
-      },
-      {
-        title: '4. Quick Navigation Bar',
-        desc: 'Switch effortlessly between daily activities, meal planning, trip expense tracking, and goal planning.',
+        title: '3. One-Tap Navigation',
+        desc: 'Tap any circular page orb at the top or any floating Quick View card to jump straight to that section, or tap Refresh to re-sync.',
       },
     ],
     proTips: [
-      'Look for the "Main Admin" or "Sub-Admin" badge next to the app logo to verify your active role.',
-      'If you see a yellow "View Only Access Mode" banner, you have read-only permissions for that component.',
+      'On mobile, scroll the top page tabs horizontally — the Home tab remains pinned next to the quick-menu button.',
+    ],
+  },
+  {
+    id: 'overview',
+    shortTitle: 'Navigation & Roles',
+    title: 'Navigation, Header Menus & Roles',
+    shortDesc: 'Semi-circle quick switcher, left navigation drawer, role badge popover, and user menu.',
+    badge: 'Navigation & Security',
+    icon: Shield,
+    color: 'from-blue-600 to-indigo-600',
+    highlights: [
+      'Dual Navigation Controls: Open the left slide-out Page Navigation list or tap the grid icon for a floating Semi-Circle Page Switcher.',
+      'Brand Icon Role Popover: Click the Track My Day people icon to inspect your active role (Main Admin vs Sub-Admin) and Edit/View-Only mode.',
+      'Single Right-Corner User Menu: Click your User Avatar logo to open Settings, User Guide, Install App, and Logout with Confirm Logout verification.',
+      'Multi-Tenant Cloud Isolation: Real-time sync with Supabase PostgreSQL across phone, tablet, and desktop.',
+    ],
+    steps: [
+      {
+        title: '1. Quick Page Switching',
+        desc: 'Use the pinned Home tab, scrollable page tabs, top-left menu drawer, or the semi-circle radial orb menu.',
+      },
+      {
+        title: '2. Check Active Role & Access',
+        desc: 'Click the Track My Day icon in the header to verify whether you are signed in as Main Admin or Sub-Admin and view your edit permissions.',
+      },
+      {
+        title: '3. Safe Logout Confirmation',
+        desc: 'Click your avatar in the top-right corner, tap Logout, and confirm with "Confirm Logout" so you never sign out accidentally.',
+      },
+    ],
+    proTips: [
+      'If a yellow "View Only Access Mode" banner appears, your account has read-only permissions assigned by your Main Admin.',
     ],
   },
   {
     id: 'expenses',
-    title: 'Trip Expense Management',
-    shortDesc: 'Track group trip expenditures, custom column splits, and settlement calculations.',
+    shortTitle: 'Expenses & PDF',
+    title: 'Daily Debit/Credit, Trip Splits & PDF Reports',
+    shortDesc: 'Manage daily Debit & Credit cards, purse balance, touch drag-reorder, trip splits, and PDF downloads.',
     badge: 'Expense Tracker',
     icon: IndianRupee,
     color: 'from-emerald-600 to-teal-600',
     screenshot: '/guide-assets/trip_expense.png',
     tabTarget: 'expenses',
     highlights: [
-      'Multi-Trip Management: Create separate spreadsheets for vacations, road trips, or group events.',
-      'Custom Dynamic Columns: Add amount, timing ranges, custom categories, and spender names.',
-      'Auto-Split Engine: Calculates equal shares or custom person-by-person payments.',
-      'Settlement Summary: Instant "Who owes Whom" automated calculations with zero manual math.',
-      'Trip-Level Access Control: Restrict sub-users to only specific allowed trips.',
+      'Debit & Credit Subtopics: Track Daily Debit spending and Credit income with shared Add Card & Category filters plus Purse Balance (Spent in Red, In Hand in Green).',
+      'Mobile & Desktop Drag Reorder: Drag the grip handle (⋮⋮) on Daily or Trip cards — works smoothly with touch on phones as well as mouse.',
+      'Detail Modal UX: Tap outside any open detail card or click Done at the bottom to close immediately.',
+      'Dedicated PDF Report Download: Exports a standalone report (Export Date left, Track My Day center, User Logo & Name right -> Report Expense/Credit Cards -> Detailed Details).',
+      'Trip Expense Splits: Multi-trip custom tables, time range pickers, automated member splits, and settlement breakdown.',
     ],
     steps: [
       {
-        title: '1. Create a New Trip',
-        desc: 'Click "+ Add Trip", enter the trip title (e.g., "Goa Vacation 2026"), and select the participating members.',
+        title: '1. Switch Between Daily (Debit / Credit) & Trip Expenses',
+        desc: 'Use the top toggle to manage Daily Debit/Credit cards or open Trip Expenses for group settlements.',
       },
       {
-        title: '2. Customize Table Columns',
-        desc: 'Click "+ Column" to add Date, Time Range, Category, Amount, or Spender fields as needed.',
+        title: '2. Track Purse Balance & Filters',
+        desc: 'Filter by Today, This Week, This Month, This Year, or Custom Month/Year, and watch Spent (red) vs In Hand (green) update live.',
       },
       {
-        title: '3. Record Expense Rows',
-        desc: 'Type entries into the table row. Pick the spender, total amount, and let TMD compute splits.',
+        title: '3. Reorder Cards on Mobile or Laptop',
+        desc: 'Hold and drag the ⋮⋮ grip handle at the top-left of any card to rearrange your cards in any order.',
       },
       {
-        title: '4. View Settlement Breakdown',
-        desc: 'Check the "Show Settlement Breakdown" box to view net balances and payments between members.',
-      },
-      {
-        title: '5. Filter & Manage Spenders',
-        desc: 'Use the Spender filter dropdown to inspect individual balances or hide deleted spenders.',
+        title: '4. Download Clean PDF Report',
+        desc: 'Click Export PDF -> preview the 3-column header, Cards Summary, and Detailed Details -> click Download PDF.',
       },
     ],
     proTips: [
-      'Click on any Time cell to open the visual range popover (e.g. 10:00 AM - 01:30 PM).',
-      'Use the split calculation icon on any amount cell to customize weighted participant distributions.',
+      'Both Daily Debit and Daily Credit share customizable category icons and auto-save directly to Supabase.',
     ],
   },
   {
     id: 'activities',
+    shortTitle: 'Activities',
     title: 'Daily Activities & Habit Tracker',
-    shortDesc: 'Build consistency with day-by-day habit checkmarks, streaks, and progress tracking.',
+    shortDesc: 'Weekly Mon-Sun habit matrix with live daily completion sync shown on Home Quick View.',
     badge: 'Habit Tracker',
     icon: Activity,
     color: 'from-indigo-600 to-violet-600',
     screenshot: '/guide-assets/daily_activities.png',
     tabTarget: 'activities',
     highlights: [
-      'Day-by-Day Grid: Visual Mon-Sun weekly grid for tracking custom habits.',
-      'Today Progress Ring: Real-time circular percentage ring showing completed daily habits.',
-      'Weekly Navigation: Browse past consistency and schedule future habits.',
-      'Habit Management: Create, edit titles, and organize your daily routines with ease.',
+      'Day-by-Day Grid: Visual Mon-Sun weekly grid for checking off daily habits.',
+      'Today Progress Bar: Real-time completion percentage synced directly to Home Quick View.',
+      'Weekly Navigation: Jump back or forward week-by-week to review streaks.',
+      'Full Habit Management: Add, rename, or delete habits cleanly with confirmation prompts.',
     ],
     steps: [
       {
         title: '1. Add Daily Habits',
-        desc: 'Type a habit name (e.g., "30 Min Exercise", "Drink 3L Water", "Read 10 Pages") into the input box and click Add.',
+        desc: 'Type a habit name (e.g., "Wake up 6:30", "Drink 3L Water") and click Add.',
       },
       {
         title: '2. Check Off Daily Logs',
-        desc: 'Click the checkbox corresponding to each day of the week as you complete tasks. TMD saves instantly.',
+        desc: 'Tap each day checkbox as you finish habits, then click Save Activities.',
       },
       {
-        title: '3. Navigate Weeks',
-        desc: 'Use the left/right week selector arrows to review past performance and keep streaks alive.',
-      },
-      {
-        title: '4. Edit or Delete Habits',
-        desc: 'Hover over any habit item to edit the title or remove it when no longer needed.',
+        title: '3. Track Progress on Home',
+        desc: 'Return to Home anytime to see your completed habit ratio and percentage in Quick View.',
       },
     ],
     proTips: [
-      'Aim for 100% daily score to keep your consistency wheel green.',
-      'All daily checkmarks are instantly synchronized across your phone, tablet, and PC.',
+      'Aim for 100% daily score to stay consistent across every day of the week.',
     ],
   },
   {
     id: 'tracking',
-    title: 'Tracking Reminders & Schedule Alarms',
-    shortDesc: 'Organize periodic reminders, bills, maintenance schedules, and time-based alerts.',
+    shortTitle: 'Tracking',
+    title: 'Tracking Reminders & Maintenance Categories',
+    shortDesc: 'Group recurring bills, service logs, cylinder refills, and reminders by custom category.',
     badge: 'Reminders & Alerts',
     icon: ListChecks,
     color: 'from-rose-600 to-pink-600',
     screenshot: '/guide-assets/tracking_reminders.png',
     tabTarget: 'tracking',
     highlights: [
-      'Category Grouping: Categorize reminders into Bills, Health, Car Maintenance, Home, Subscriptions, etc.',
-      'Date & Time Alarms: Set precise alert dates and timing triggers.',
-      'Active vs Completed Tabs: Easily archive finished reminders while keeping future ones active.',
-      'Desktop & Mobile Notifications: Native notification system triggers alerts when due.',
+      'Category Grouping: Organize reminders into Bills, Health, Car Maintenance, Cylinder, Subscriptions, etc.',
+      'Visibility Controls: Share categories with Partner or keep private via the bounded dark/light dropdown.',
+      'Date & Time Alerts: Schedule due dates and times with active/completed history.',
+      'Desktop & Mobile Notifications: Native notification alerts when due.',
     ],
     steps: [
       {
         title: '1. Create a Category',
-        desc: 'Create structured categories (e.g., "Electricity Bill", "Gym Subscription", "Car Service").',
+        desc: 'Add custom tracking categories such as "Electricity Bill" or "Car Service".',
       },
       {
-        title: '2. Add Reminder Items',
-        desc: 'Add specific reminder items with target date and optional reminder time.',
+        title: '2. Add Reminder Entries',
+        desc: 'Log reminder details with target date and optional notification timing.',
       },
       {
         title: '3. Mark Completed',
-        desc: 'Click the checkmark to mark reminders as done. Completed items move to the history view.',
-      },
-      {
-        title: '4. Receive Notifications',
-        desc: 'Ensure notification permissions are enabled in Calendar/Settings to receive device lock-screen alerts.',
+        desc: 'Check off completed items while keeping past dates logged for future reference.',
       },
     ],
     proTips: [
-      'Use categorized tracking for recurring monthly commitments so you never miss a deadline.',
+      'Your total tracked category count is displayed right on your Home Quick View Tracking card.',
     ],
   },
   {
     id: 'meals',
-    title: 'Meal Schedule & Recipe Planner',
-    shortDesc: 'Plan weekly nutrition across Breakfast, Lunch, Snacks & Dinner, plus export PDF reports.',
+    shortTitle: 'Meals & PDF',
+    title: 'Meal Schedule, Home vs Junk Mood & PDF Export',
+    shortDesc: 'Plan 6 daily meal slots per day, monitor Home vs Outside food mood, and download landscape PDFs.',
     badge: 'Nutrition & Meals',
     icon: Utensils,
     color: 'from-amber-600 to-orange-600',
     screenshot: '/guide-assets/meal_schedule.png',
     tabTarget: 'meals',
     highlights: [
-      'Weekly Meal Matrix: Plan all 7 days for Breakfast, Lunch, Evening Snack, and Dinner.',
-      'Cooking Status Tracking: Mark meals as Planned, Cooked, Changed, or Ate Out.',
-      'Recipe & Options Bank: Store frequently made meals for instant 1-click selection.',
-      'Export PDF Weekly Report: Generate formatted PDF meal schedules with nutrition analytics.',
+      '6-Column Daily Meal Matrix: Plan Morning Drink, Breakfast, Snacks, Lunch, Fruit, and Dinner across Mon-Sun.',
+      'Home Healthy vs Junk Mood: Home Quick View automatically shows Home 👍 or Junk 👎 at day start, "Home foods only and it\'s a healthy day" when mostly cooked, or "It\'s a junk day" when mostly ate out.',
+      'Reusable Options Library: Save favorite dishes per meal type for quick selection.',
+      'Landscape PDF Download: Export a clean weekly report ("Track My Day : Meal Tracker") with KPI tiles and user logo header.',
     ],
     steps: [
       {
-        title: '1. Plan Meals for the Week',
-        desc: 'Select dishes for each meal slot or pick from your saved custom options library.',
+        title: '1. Select Meals for Each Day',
+        desc: 'Pick from saved dishes or add a new option right inside any cell dropdown.',
       },
       {
-        title: '2. Track Daily Execution',
-        desc: 'Update the status tag when you cook the meal, substitute an ingredient, or dine out.',
+        title: '2. Update Meal Status',
+        desc: 'Mark meals as Cooked (home healthy), Changed, or Ate Out (outside/junk). Home Quick View updates automatically from today’s marks.',
       },
       {
-        title: '3. Manage Options Library',
-        desc: 'Add your favourite homemade recipes into the Meal Options bank for quick reuse.',
-      },
-      {
-        title: '4. Export PDF Summary',
-        desc: 'Click "Export PDF Report" in the header to download a printable weekly menu card.',
+        title: '3. Download Meal PDF Report',
+        desc: 'Click Export PDF Report -> Download PDF for a crisp landscape A4 weekly schedule.',
       },
     ],
     proTips: [
-      'The PDF export contains a complete weekly summary table perfect for sticking on your kitchen fridge!',
+      'Mark your Cooked meals throughout the day to turn your Home Meals Quick View badge green 👍.',
     ],
   },
   {
     id: 'workout',
-    title: 'Workout Schedule & Weight Log',
-    shortDesc: 'Design workout routines, log sets/reps, and monitor body weight progress over time.',
+    shortTitle: 'Workout',
+    title: 'Workout Schedule & Body Weight Log',
+    shortDesc: 'Organize workout groups, log exercise sets/reps, and track morning weight trends.',
     badge: 'Fitness & Health',
     icon: Dumbbell,
     color: 'from-cyan-600 to-blue-600',
     screenshot: '/guide-assets/workout_schedule.png',
     tabTarget: 'workout',
     highlights: [
-      'Custom Muscle Group Categories: Organize routines for Chest, Back, Legs, Cardio, Yoga, etc.',
-      'Exercise Routines: Add exercises with target reps, sets, and rest intervals.',
-      'Body Weight Log: Record weight progress with dates to monitor fitness trends.',
-      'Routine Checklists: Check off exercises as you complete your workout session.',
+      'Custom Muscle Group Categories: Organize Chest, Back, Legs, Cardio, Yoga, etc.',
+      'Exercise Routines: Add exercises with target reps, sets, and notes.',
+      'Body Weight Log: Record weight entries with dates; your latest weight is surfaced on Home Quick View.',
+      'Routine Checklists: Check off sets as you train.',
     ],
     steps: [
       {
-        title: '1. Set Up Workout Days',
-        desc: 'Create category cards for Push Day, Pull Day, Leg Day, Cardio, or Rest Days.',
+        title: '1. Set Up Workout Groups',
+        desc: 'Create category cards for Push Day, Pull Day, Leg Day, or Cardio.',
       },
       {
-        title: '2. Add Exercise List',
-        desc: 'Add specific workouts (e.g. "Bench Press - 4 sets x 10 reps", "Squats - 5 sets x 8 reps").',
+        title: '2. Log Exercises & Weight',
+        desc: 'Add sets/reps to routines and log your body weight regularly.',
       },
       {
-        title: '3. Log Body Weight',
-        desc: 'Enter your morning body weight in the Weight Tracker module to chart your fitness journey.',
-      },
-      {
-        title: '4. Check Off Sets',
-        desc: 'Mark completed exercises during your session for a sense of accomplishment.',
+        title: '3. Save Session Updates',
+        desc: 'Click Save Workouts so your Home Quick View stays updated with your latest weight.',
       },
     ],
     proTips: [
-      'Keep your workout logs updated so you can track progressive overload week over week.',
+      'Consistent morning weigh-ins give the clearest trend in your Workout Quick View summary.',
     ],
   },
   {
     id: 'plans',
+    shortTitle: 'Plans & Goals',
     title: 'Plans & Goals Roadmap',
-    shortDesc: 'Structure short-term actionable milestones and long-term life vision boards with checklists.',
+    shortDesc: 'Manage Short-Term and Long-Term plan cards with checklists, progress bars, and counts.',
     badge: 'Goals & Vision',
     icon: Target,
     color: 'from-purple-600 to-indigo-600',
     screenshot: '/guide-assets/plans_goals.png',
     tabTarget: 'plans',
     highlights: [
-      'Short-Term vs Long-Term Categorization: Separate week/month milestones from multi-year visions.',
-      '6 Emoji Theme Categories: Goals, Life, Career, Family, Travel, and Finance icons.',
-      'Checklist Entries: Add granular tasks with optional deep-dive descriptions.',
-      'Progress Bar & Percentages: Real-time completion calculation for each plan card.',
-      'Search & Filter: Instantly locate any goal or sub-task across your entire roadmap.',
+      'Short-Term vs Long-Term Plans: Separate immediate milestones from multi-year goals.',
+      'Checklist Subtasks & Notes: Break every goal into trackable steps with completion % bars.',
+      'Safe Delete Prompts: High-priority confirm dialog ensures cards or items are never removed by mistake.',
+      'Quick View Counts: Home displays your exact Short-Term and Long-Term plan counts.',
     ],
     steps: [
       {
-        title: '1. Choose Short-Term or Long-Term',
-        desc: 'Click "+ Add Short Term Plan" for near-term tasks, or "+ Add Long Term Plan" for career/life visions.',
+        title: '1. Create Short-Term or Long-Term Plans',
+        desc: 'Add a plan card, choose an icon from the emoji categories, and pick Short Term or Long Term.',
       },
       {
-        title: '2. Choose Title & Icon',
-        desc: 'Pick an inspiring emoji from the 6 categorized libraries (Goals, Career, Finance, Travel, etc.).',
+        title: '2. Add Actionable Items',
+        desc: 'Open the card to add step-by-step tasks and check them off as you make progress.',
       },
       {
-        title: '3. Add Step-by-Step Subtasks',
-        desc: 'Open the plan card and add subtasks with optional markdown/notes for clear action steps.',
-      },
-      {
-        title: '4. Check Off Progress',
-        desc: 'As tasks are completed, the progress ring advances toward 100% completion.',
+        title: '3. Filter & Search',
+        desc: 'Filter by All, Short Term, or Long Term and search keywords across all cards.',
       },
     ],
     proTips: [
-      'Use the filter pills (All, Short Term, Long Term) and Search bar to quickly zero in on active goals.',
-      'All plan items automatically synchronize with Supabase cloud database with instant auto-save.',
+      'Check Home Quick View anytime for an instant Short-Term vs Long-Term count.',
     ],
   },
   {
     id: 'calendar',
+    shortTitle: 'Calendar',
     title: 'Calendar View & Event Notifications',
-    shortDesc: 'Visual event scheduler with lock-screen alerts and 2026 Sacred Tithi one-click import.',
+    shortDesc: 'Schedule events, load 2026 Sacred Tithi dates, and view today’s events on Home.',
     badge: 'Calendar & Scheduler',
     icon: Calendar,
     color: 'from-pink-600 to-rose-600',
     screenshot: '/guide-assets/calendar_view.png',
     tabTarget: 'calendar',
     highlights: [
-      'Interactive Month Grid: Full visual calendar with highlighted event days and active date details.',
-      'Sacred Tithi One-Click Importer: Automatically load all 2026 Amavasai, Pournami, Pradosham & Sivarathri dates.',
-      'Multi-Day Advance Alerts: Preset 1-day before, 2-days before, or 1-week before notification triggers.',
-      'Lock-Screen Push Notifications: Native background scheduler delivers alerts at your specified hour.',
+      'Interactive Month & Events List Views: Responsive search and period filters for phone and desktop.',
+      'Sacred Tithi One-Click Importer: Load 2026 Amavasai, Pournami, Pradosham & Sivarathri events.',
+      'Multi-Day Advance Alerts: Set 1-day, 2-day, or 1-week advance lock-screen notifications.',
+      'Home Sync: Shows today’s scheduled event(s) on Home Quick View or encourages you to "Create a memorable day".',
     ],
     steps: [
       {
-        title: '1. Select a Date',
-        desc: 'Click on any date in the monthly calendar to view scheduled events or add a new one.',
+        title: '1. Pick a Date or View Upcoming Events',
+        desc: 'Tap any calendar date to view or add custom events with icons, times, and notes.',
       },
       {
-        title: '2. Add Custom Event',
-        desc: 'Enter event title, icon, category, timing, and alert preferences.',
+        title: '2. Import Sacred Tithi Dates',
+        desc: 'Click "+ Load 2026 Tithi Events" to populate major auspicious dates in one tap.',
       },
       {
-        title: '3. Import Sacred Tithi Dates',
-        desc: 'Click "+ Load 2026 Tithi Events" to automatically populate major auspicious dates for the entire year.',
-      },
-      {
-        title: '4. Enable Native Notifications',
-        desc: 'Click "Enable Notifications" to allow browser/device lock-screen reminders.',
+        title: '3. Enable Device Notifications',
+        desc: 'Enable notifications and test them so scheduled reminders alert you on time.',
       },
     ],
     proTips: [
-      'Use the "Send Test Notification" button in Calendar settings to verify that your device sounds/banners work properly.',
+      'When no events are scheduled today, Home Quick View reminds you to "Create a memorable day".',
     ],
   },
   {
     id: 'settings',
-    title: 'Settings, Avatar Personalization & Admin Controls',
-    shortDesc: 'Customize tenant avatar, dark/light theme, languages, and manage sub-tenant user accounts.',
-    badge: 'System Settings',
+    shortTitle: 'Settings & OTP',
+    title: 'Settings, Welcome Note & OTP Security',
+    shortDesc: 'Customize avatar & welcome note, theme/language, sub-tenants, and 6-digit OTP password security.',
+    badge: 'Settings & Security',
     icon: Settings,
     color: 'from-slate-700 to-gray-900',
     screenshot: '/guide-assets/settings_modal.png',
     highlights: [
-      'Tenant Avatar Customizer: Choose between initials, custom photo upload, or 80+ curated emojis with background colors.',
-      'Theme Selection: Seamless switching between Dark Mode and Light Mode.',
-      'Multi-Language Engine: Full interface localization in English, தமிழ் (Tamil), and हिन्दी (Hindi).',
-      'Sub-Tenant Creation (Main Admin): Create team/family user accounts with custom credentials.',
-      'Granular Permission Matrix: Set Edit vs View-Only access and restrict accessible components and trips.',
-      'Security: Change account password with automatic session validation.',
+      'Account Info & Welcome Note: Customize your Display Name, Tenant Avatar (Photo/Emoji/Letter), and Home Welcome Note.',
+      '6-Digit Email OTP Recovery (3-Min Expiry): Both Login "Forgot Password?" and Settings "Change Password" send a secure 6-digit email code valid for 3 minutes before allowing a password change.',
+      'Strict Password Policy Checklist: Enforces 8-25 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char (excluding spaces or `$\\"), and confirm match.',
+      'Theme & Multi-Language: Switch Light/Dark mode and English / தமிழ் / हिन्दी anytime.',
+      'Sub-Tenant Management (Main Admin): Create sub-users with Edit or View-Only permissions and component/trip restrictions.',
     ],
     steps: [
       {
-        title: '1. Account & Avatar Profile',
-        desc: 'Go to Settings > Account Info to update your display name and click "Change Avatar" to personalize your avatar.',
+        title: '1. Customize Avatar & Home Welcome Note',
+        desc: 'Open Settings -> Account Info to change your avatar, display name, or set a custom Home Welcome Note.',
       },
       {
-        title: '2. Appearance & Language',
-        desc: 'Choose your preferred theme (Light/Dark) and switch app language instantly without page reloads.',
+        title: '2. Secure Password Change / Forgot Password',
+        desc: 'Request the 6-digit recovery code to your email, verify it within 3 minutes, enter a new password passing all 6 rules, and confirm.',
       },
       {
-        title: '3. Sub-Tenant User Management (Admins)',
-        desc: 'In Settings > Sub-Tenant Creation, click "+ Add New User", set username, email, password, and permissions.',
-      },
-      {
-        title: '4. Password Security',
-        desc: 'Navigate to Change Password, enter your new password, and confirm.',
+        title: '3. Manage Theme, Language & Sub-Tenants',
+        desc: 'Switch themes/languages in Settings, or use Sub-Tenant Creation (Main Admin) to control team/family access.',
       },
     ],
     proTips: [
-      'Each sub-tenant user has their own private tenant avatar profile and restricted component permissions.',
+      'On mobile, all Settings tabs appear in a compact 2-column grid so every option is visible without scrolling sideways.',
     ],
   },
   {
     id: 'pwa',
-    title: 'PWA Mobile App Installation & Offline Access',
-    shortDesc: 'Install TMD as a native app on iOS, Android, Windows, and Mac with offline support.',
+    shortTitle: 'PWA Install',
+    title: 'PWA Mobile App Install & Offline Access',
+    shortDesc: 'Install Track My Day on Android, iOS, Windows, or Mac directly from your browser.',
     badge: 'Mobile & Offline',
     icon: Smartphone,
     color: 'from-emerald-700 to-indigo-700',
     highlights: [
-      'Installable PWA: Launch Track My Day directly from your phone home screen or desktop taskbar.',
-      'Zero App Store Hassle: Install instantly directly from your browser without downloading heavy APKs.',
-      'Offline Caching: Access your habits, meal plans, and trips even without an active internet connection.',
-      'Fullscreen App Experience: Clean standalone window without browser address bars.',
+      'Installable App Experience: Launch Track My Day from your phone home screen or desktop taskbar.',
+      'User Menu Install Option: When supported, tap your User Avatar in the top-right header -> Install.',
+      'Offline Asset Caching: Pre-cached UI assets keep the app responsive even on slow connections.',
+      'Mobile & Laptop Optimized: Clean touch targets, mobile drag-reorder, and pinned Home tab.',
     ],
     steps: [
       {
-        title: '1. Android Installation (Chrome / Edge)',
-        desc: 'Click the "Install" button in the header, or tap browser menu (⋮) > "Install app" / "Add to Home screen".',
+        title: '1. Android (Chrome / Edge)',
+        desc: 'Open the top-right User Avatar menu -> Install, or tap browser menu (⋮) -> Install app.',
       },
       {
-        title: '2. iOS / iPhone Installation (Safari)',
-        desc: 'Tap the Share icon (square with arrow pointing up) > scroll down and tap "Add to Home Screen".',
+        title: '2. iPhone / iPad (Safari)',
+        desc: 'Tap Share -> scroll down and tap "Add to Home Screen".',
       },
       {
-        title: '3. Desktop Installation (Chrome / Edge / Mac)',
-        desc: 'Click the Install icon in the browser address bar or use the TMD header "Install" button.',
-      },
-      {
-        title: '4. Offline Capability',
-        desc: 'The app automatically caches UI assets and data for offline access.',
+        title: '3. Desktop (Chrome / Edge / Mac)',
+        desc: 'Click Install inside the User Avatar menu or use the browser address bar install icon.',
       },
     ],
     proTips: [
-      'Installing TMD as a PWA enables lock-screen notifications and provides a fluid, app-like experience!',
+      'Installing as a PWA unlocks fullscreen mobile viewing and lock-screen calendar notifications.',
     ],
   },
 ];
@@ -446,7 +436,7 @@ interface UserGuideModalProps {
 export default function UserGuideModal({
   onClose,
   onNavigateTab,
-  initialSection = 'overview',
+  initialSection = 'home',
 }: UserGuideModalProps) {
   const [activeSectionId, setActiveSectionId] = useState<GuideSectionId>(initialSection);
   const [searchQuery, setSearchQuery] = useState('');
@@ -458,6 +448,7 @@ export default function UserGuideModal({
     return GUIDE_SECTIONS.filter(
       (sec) =>
         sec.title.toLowerCase().includes(q) ||
+        sec.shortTitle.toLowerCase().includes(q) ||
         sec.shortDesc.toLowerCase().includes(q) ||
         sec.highlights.some((h) => h.toLowerCase().includes(q)) ||
         sec.steps.some((s) => s.title.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q)) ||
@@ -481,43 +472,36 @@ export default function UserGuideModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
       <div className="bg-white dark:bg-gray-900 rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gray-200 dark:border-gray-700 w-full max-w-5xl h-screen sm:h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 flex-shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-extrabold text-gray-900 dark:text-gray-100 text-base sm:text-lg tracking-tight">
-                  Track My Day — User Guide &amp; Assist
-                </h2>
-                <span className="bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
-                  v{APP_VERSION}
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Complete walkthrough, features documentation, and screenshots for every component
+            <div className="min-w-0">
+              <h2 className="font-extrabold text-gray-900 dark:text-gray-100 text-sm sm:text-lg tracking-tight truncate">
+                Track My Day — User Guide &amp; Assist
+              </h2>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                Updated walkthrough &amp; feature guide for all Track My Day components
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
-              title="Close Guide"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white cursor-pointer flex-shrink-0"
+            title="Close Guide"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Main 2-Column Layout */}
         <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
-          {/* Mobile: Horizontal scrollable topic tabs bar */}
+          {/* Mobile: Compact 2-Column Grid of All Topics (non-scrollable horizontally) */}
           <div className="md:hidden border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex-shrink-0">
             {/* Search Box on mobile */}
-            <div className="p-2 border-b border-gray-100 dark:border-gray-800">
+            <div className="px-2 pt-2 pb-1">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -538,8 +522,7 @@ export default function UserGuideModal({
               </div>
             </div>
 
-            {/* Horizontal Topics Bar */}
-            <div className="flex overflow-x-auto gap-1 p-2 no-scrollbar touch-scroll">
+            <div className="grid grid-cols-2 gap-1 p-2 max-h-40 overflow-y-auto">
               {filteredSections.map((sec) => {
                 const Icon = sec.icon;
                 const isActive = activeSection.id === sec.id;
@@ -547,14 +530,14 @@ export default function UserGuideModal({
                   <button
                     key={sec.id}
                     onClick={() => setActiveSectionId(sec.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold min-w-0 transition-all cursor-pointer ${
                       isActive
                         ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-750'
+                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200/80 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-750'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{sec.title}</span>
+                    <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">{sec.shortTitle}</span>
                   </button>
                 );
               })}
@@ -563,7 +546,6 @@ export default function UserGuideModal({
 
           {/* Desktop Left Sidebar Navigation */}
           <div className="hidden md:flex w-72 border-r border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex-col flex-shrink-0">
-            {/* Search Box */}
             <div className="p-3 border-b border-gray-100 dark:border-gray-800">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -585,7 +567,6 @@ export default function UserGuideModal({
               </div>
             </div>
 
-            {/* Section List */}
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 py-1">
                 Components &amp; Topics ({filteredSections.length})
@@ -613,9 +594,7 @@ export default function UserGuideModal({
                       <Icon className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold truncate leading-tight">{sec.title}</span>
-                      </div>
+                      <span className="text-xs font-bold truncate leading-tight block">{sec.title}</span>
                       <p
                         className={`text-[10px] truncate mt-0.5 ${
                           isActive ? 'text-indigo-100' : 'text-gray-400 dark:text-gray-500'
@@ -624,125 +603,105 @@ export default function UserGuideModal({
                         {sec.badge}
                       </p>
                     </div>
+                    {isActive && <ChevronRight className="w-4 h-4 text-white/70 flex-shrink-0 mt-1" />}
                   </button>
                 );
               })}
-            </div>
 
-            {/* Sidebar Footer Version Info */}
-            <div className="p-3 border-t border-gray-100 dark:border-gray-800 bg-white/50 dark:bg-gray-900/50 flex items-center justify-between text-[11px] text-gray-400">
-              <span className="font-semibold">Track My Day</span>
-              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">v{APP_VERSION}</span>
+              {filteredSections.length === 0 && (
+                <div className="text-center py-8 px-4 text-xs text-gray-400">
+                  No guide topics matching "{searchQuery}"
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Right Main Content Details */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-7 bg-white dark:bg-gray-900 space-y-6">
-            {/* Topic Header Banner */}
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-pink-50/50 dark:from-gray-800 dark:via-gray-850 dark:to-gray-800 border border-indigo-100/80 dark:border-gray-700 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 flex-shrink-0">
-                    <activeSection.icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                        {activeSection.badge}
-                      </span>
-                    </div>
-                    <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight mt-0.5">
-                      {activeSection.title}
-                    </h3>
-                  </div>
-                </div>
-
+          {/* Right Detailed Content Container */}
+          <div className="flex-1 overflow-y-auto touch-scroll p-4 sm:p-7 space-y-6 bg-white dark:bg-gray-900">
+            {/* Hero Banner */}
+            <div className={`p-5 sm:p-6 rounded-2xl bg-gradient-to-br ${activeSection.color} text-white shadow-lg space-y-3`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="bg-white/20 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                  {activeSection.badge}
+                </span>
                 {activeSection.tabTarget && onNavigateTab && (
                   <button
                     onClick={() => {
                       onNavigateTab(activeSection.tabTarget!);
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs self-start sm:self-auto cursor-pointer"
+                    className="flex items-center gap-1.5 bg-white text-indigo-900 hover:bg-indigo-50 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors shadow-sm cursor-pointer"
                   >
-                    <span>Open This Feature</span>
                     <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open {activeSection.shortTitle}</span>
                   </button>
                 )}
               </div>
-              <p className="text-xs text-gray-600 dark:text-gray-300 mt-2.5 leading-relaxed">
-                {activeSection.shortDesc}
-              </p>
+              <div className="flex items-center gap-3">
+                <activeSection.icon className="w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0" />
+                <div>
+                  <h3 className="text-lg sm:text-2xl font-black tracking-tight">{activeSection.title}</h3>
+                  <p className="text-xs sm:text-sm text-white/90 mt-0.5 leading-relaxed">{activeSection.shortDesc}</p>
+                </div>
+              </div>
             </div>
 
-            {/* Respective Component Screenshot Card */}
+            {/* Visual Preview Screenshot (if present) */}
             {activeSection.screenshot && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-                    <Maximize2 className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Component Visual Interface</span>
-                  </h4>
-                  <span className="text-[10px] text-gray-400">Click image to enlarge</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>UI Visual Preview</span>
+                  </span>
+                  <span className="text-[11px] text-gray-400">Click image to enlarge</span>
                 </div>
                 <div
                   onClick={() => setPreviewImage(activeSection.screenshot!)}
-                  className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-md bg-gray-950/5 dark:bg-gray-950/40 group relative cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 transition-all"
+                  className="group relative rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-sm cursor-pointer bg-gray-50 dark:bg-gray-800 hover:border-indigo-400 dark:hover:border-indigo-600 transition-all"
                 >
                   <img
                     src={activeSection.screenshot}
-                    alt={activeSection.title}
+                    alt={`${activeSection.title} visual guide`}
                     className="w-full h-auto max-h-72 object-cover object-top group-hover:scale-[1.01] transition-transform duration-300"
-                    loading="lazy"
                   />
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-2">
-                    <Maximize2 className="w-4 h-4" />
-                    <span>View Full Size</span>
-                  </div>
                 </div>
               </div>
             )}
 
             {/* Key Capabilities / Highlights */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>Key Features &amp; Capabilities</span>
+            <div className="space-y-3">
+              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <span>Key Highlights &amp; Features</span>
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {activeSection.highlights.map((highlight, idx) => (
+                {activeSection.highlights.map((h, i) => (
                   <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200/70 dark:border-gray-700/80 flex items-start gap-2.5"
+                    key={i}
+                    className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-100 dark:border-gray-750 text-xs text-gray-700 dark:text-gray-300 flex items-start gap-2.5 leading-relaxed"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                    <span className="text-xs text-gray-700 dark:text-gray-200 leading-normal">{highlight}</span>
+                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 flex-shrink-0" />
+                    <span>{h}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* How to Use Step-by-Step Guide */}
+            {/* Step-by-step Instructions */}
             <div className="space-y-3">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                <span>Step-by-Step Usage Guide</span>
+              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-indigo-500" />
+                <span>Step-by-Step How-To Guide</span>
               </h4>
               <div className="space-y-2.5">
-                {activeSection.steps.map((step, idx) => (
+                {activeSection.steps.map((step, i) => (
                   <div
-                    key={idx}
-                    className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/60 shadow-2xs flex items-start gap-3"
+                    key={i}
+                    className="p-3.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200/70 dark:border-gray-700 shadow-2xs space-y-1"
                   >
-                    <div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-black text-xs flex items-center justify-center flex-shrink-0 mt-0.5">
-                      {idx + 1}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h5 className="text-xs font-bold text-gray-900 dark:text-gray-100">{step.title}</h5>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">
-                        {step.desc}
-                      </p>
-                    </div>
+                    <h5 className="text-xs font-bold text-gray-900 dark:text-gray-100">{step.title}</h5>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">{step.desc}</p>
                   </div>
                 ))}
               </div>
@@ -763,14 +722,14 @@ export default function UserGuideModal({
               </div>
             )}
 
-            {/* Navigation Footer (Prev / Next Section) */}
-            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+            {/* Prev / Next Topic Navigation */}
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2">
               {prevSection ? (
                 <button
                   onClick={() => setActiveSectionId(prevSection.id)}
                   className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>← {prevSection.title}</span>
+                  <span>← {prevSection.shortTitle}</span>
                 </button>
               ) : (
                 <div />
@@ -781,7 +740,7 @@ export default function UserGuideModal({
                   onClick={() => setActiveSectionId(nextSection.id)}
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
-                  <span>Next: {nextSection.title} →</span>
+                  <span>Next: {nextSection.shortTitle} →</span>
                 </button>
               )}
             </div>

@@ -438,11 +438,11 @@ function SettingsModal({
           </button>
         </div>
 
-        {/* Responsive Layout: horizontal tabs on mobile, sidebar on lg+ */}
+        {/* Responsive Layout: static 2-column compact grid on mobile, sidebar on lg+ */}
         <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
-          {/* Mobile: Horizontal scrollable tab bar */}
+          {/* Mobile: Compact 2-Column Nested Topics Grid (non-scrollable, shows all topics) */}
           <div className="lg:hidden border-b border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/50 flex-shrink-0">
-            <div className="flex overflow-x-auto gap-1 p-2 no-scrollbar touch-scroll">
+            <div className="grid grid-cols-2 gap-1.5 p-2">
               {sidebarItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSettingsTab === item.id;
@@ -450,16 +450,18 @@ function SettingsModal({
                   <button
                     key={item.id}
                     onClick={() => setActiveSettingsTab(item.id)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all ${
+                    className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold min-w-0 transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-700'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200/70 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400'}`} />
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
                     {item.badge && (
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
+                      <span className={`text-[8px] px-1 py-0.2 rounded font-bold flex-shrink-0 ${
                         isActive ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300'
                       }`}>
                         {item.badge}
@@ -589,12 +591,12 @@ function SettingsModal({
                       type="text"
                       value={welcomeNoteInput}
                       onChange={(e) => setWelcomeNoteInput(e.target.value)}
-                      placeholder={`welcome Dude "${profileNameInput || partner1.name || 'User'}" TrackMyDude`}
+                      placeholder={`Welcome ${profileNameInput || partner1.name || 'User'}`}
                       className="w-full px-3 py-2 text-xs border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-400"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                       <p className="text-[10px] text-gray-400">
-                        Leave blank to use default: welcome Dude "{profileNameInput || partner1.name || 'User'}" TrackMyDude
+                        Leave blank to use default: Welcome {profileNameInput || partner1.name || 'User'}
                       </p>
                       <div className="flex items-center gap-2 ml-auto">
                         {welcomeNoteInput && (
@@ -1181,28 +1183,16 @@ function SettingsModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50 flex-shrink-0">
+        <div className="px-4 sm:px-6 py-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50 flex-shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-gray-400 font-semibold">{APP_RELEASE_NAME}</span>
-            <span className="text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-md font-mono font-bold">
-              v{APP_VERSION}
-            </span>
+            <span className="text-[11px] text-gray-400 font-semibold">TrackMyDay Enterprise</span>
           </div>
           <div className="flex items-center gap-2">
-            {onOpenUserGuide && (
-              <button
-                onClick={onOpenUserGuide}
-                className="px-3 py-1.5 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>User Guide</span>
-              </button>
-            )}
             <button
               onClick={onClose}
               className="px-5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
             >
-              {t('done', lang)}
+              Close
             </button>
           </div>
         </div>
@@ -1939,9 +1929,16 @@ export default function App() {
   const [activeTab, setActiveTabState] = useState<Tab>('home');
   const activePerson = 'partner1' as Person;
 
-  // Always land on Home first whenever user logs in or switches session
+  // Always land on Home first whenever user logs in or switches session, and rotate login quote on logout
   useEffect(() => {
     setActiveTabState('home');
+    if (!accessToken) {
+      try {
+        Object.keys(sessionStorage)
+          .filter((k) => k.startsWith('tmd_session_quote_'))
+          .forEach((k) => sessionStorage.removeItem(k));
+      } catch {}
+    }
   }, [accessToken]);
 
   const setPartner1 = (p: PartnerProfile) => {
@@ -1955,11 +1952,10 @@ export default function App() {
   };
 
   const setActiveTab = (t: Tab) => {
-    if (currentTabHasUnsaved && t !== activeTab) {
-      setPendingTab(t);
-    } else {
-      commitTabChange(t);
+    if (t !== activeTab && currentSaveFnRef.current) {
+      currentSaveFnRef.current();
     }
+    commitTabChange(t);
   };
 
   const addTrackingReminder = (reminder: Omit<TrackingReminder, 'id' | 'completed'>) => {
@@ -2337,15 +2333,50 @@ export default function App() {
 
             <div className="h-5 w-px bg-gray-200 dark:bg-gray-700 shrink-0 mx-0.5" />
 
-            <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5 flex-1">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
+            {/* Pinned Home Tab (stays fixed on mobile when scrolling other page tabs horizontally) */}
+            {tabs
+              .filter((tab) => tab.id === 'home')
+              .map((homeTab) => {
+                const HomeTabIcon = homeTab.icon;
                 return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap text-xs sm:text-sm cursor-pointer ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'}`}>
-                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />{tab.label}
+                  <button
+                    key={homeTab.id}
+                    onClick={() => setActiveTab(homeTab.id)}
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap shrink-0 text-xs sm:text-sm cursor-pointer ${
+                      activeTab === homeTab.id
+                        ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold'
+                        : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <HomeTabIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span>{homeTab.label}</span>
                   </button>
                 );
               })}
+
+            <div className="h-5 w-px bg-gray-200 dark:bg-gray-700 shrink-0 mx-0.5" />
+
+            {/* Horizontally Scrollable Page Tabs */}
+            <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5 flex-1 min-w-0">
+              {tabs
+                .filter((tab) => tab.id !== 'home')
+                .map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap shrink-0 text-xs sm:text-sm cursor-pointer ${
+                        activeTab === tab.id
+                          ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold'
+                          : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
             </div>
           </div>
         </nav>
@@ -2377,7 +2408,6 @@ export default function App() {
             activePerson={activePerson}
             pages={homePageCards}
             onNavigate={(pageId) => setActiveTab(pageId)}
-            onOpenAccountSettings={() => setShowSettingsModal(true)}
           />
         )}
         {activeTab === 'activities' && allowedComponents.includes('activities') && <DailyActivities {...sharedProps} trackingReminders={trackingReminders} onUpdateTrackingReminders={updateTrackingReminders} onUnsavedChanges={handleUnsavedChanges} />}
@@ -2388,54 +2418,6 @@ export default function App() {
         {activeTab === 'calendar'   && allowedComponents.includes('calendar')   && <CalendarView {...sharedProps} onUnsavedChanges={handleUnsavedChanges} />}
         {activeTab === 'tracking'   && allowedComponents.includes('tracking')   && <Tracking {...sharedProps} reminders={trackingReminders} onAddReminder={addTrackingReminder} onUpdateReminders={updateTrackingReminders} onUnsavedChanges={handleUnsavedChanges} />}
       </main>
-
-      {/* Unsaved changes navigation guard */}
-      {pendingTab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-gray-100 dark:border-gray-700">
-            <div className="px-6 pt-6 pb-2">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center flex-shrink-0">
-                  <svg className="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                  </svg>
-                </div>
-                <div>
-                  <h2 className="font-semibold text-gray-900 dark:text-gray-100">Unsaved Changes</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">You have unsaved changes on this page.</p>
-                </div>
-              </div>
-            </div>
-            <div className="px-6 pb-6 flex flex-col gap-2 mt-2">
-              <button
-                onClick={() => {
-                  currentSaveFnRef.current?.();
-                  commitTabChange(pendingTab);
-                  setPendingTab(null);
-                }}
-                className="w-full py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
-              >
-                Save & Continue
-              </button>
-              <button
-                onClick={() => {
-                  commitTabChange(pendingTab);
-                  setPendingTab(null);
-                }}
-                className="w-full py-2.5 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm font-medium rounded-xl hover:bg-red-100 dark:hover:bg-red-900/60 transition-colors border border-red-200 dark:border-red-800"
-              >
-                Discard & Continue
-              </button>
-              <button
-                onClick={() => setPendingTab(null)}
-                className="w-full py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-              >
-                Stay on this page
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {editingPartner && (
         <AvatarPickerModal

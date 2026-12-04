@@ -656,29 +656,14 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
 
   return (
     <div className="space-y-4">
-      {/* Header with Export PDF Report & Save */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      {/* Header with Export pdf on right corner */}
+      <div className="flex items-center justify-end">
         <button
           onClick={() => setShowPdfPreviewModal(true)}
           className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm transition-all cursor-pointer"
         >
           <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
-          <span>Export PDF Report</span>
-        </button>
-
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges}
-          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-            showSaved
-              ? 'bg-green-100 text-green-700 border border-green-300'
-              : hasUnsavedChanges
-                ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-          }`}
-        >
-          <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          {showSaved ? 'Saved!' : hasUnsavedChanges ? 'Save Meals' : 'All Saved'}
+          <span>Export pdf</span>
         </button>
       </div>
 

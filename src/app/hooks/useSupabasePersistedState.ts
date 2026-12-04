@@ -22,13 +22,20 @@ export function useSupabasePersistedState<T>(
   const loggedOutDefaultRef = useRef(loggedOutDefault);
   const loggedInDefaultRef = useRef(loggedInDefault);
   const targetUserIdRef = useRef<string | null>(null);
+  const isLoadedRef = useRef(false);
+  const hasUnsavedRef = useRef(false);
+  const saveRef = useRef<() => Promise<void>>(async () => {});
 
   // All useEffect calls third
 
-  // 1. Keep valueRef in sync with value
+  // 1. Keep refs in sync
   useEffect(() => {
     valueRef.current = value;
   }, [value]);
+
+  useEffect(() => {
+    isLoadedRef.current = isLoaded;
+  }, [isLoaded]);
 
   // 2. Extract user ID & sub-user status from access token
   useEffect(() => {
@@ -133,26 +140,21 @@ export function useSupabasePersistedState<T>(
       });
   }, [accessToken, key, userId, isSubUser, adminId]);
 
-  // 4. Track unsaved changes
-  useEffect(() => {
-    if (!isLoaded) return;
-    const serialized = JSON.stringify(value);
-    setHasUnsavedChanges(serialized !== lastSavedRef.current);
-  }, [value, isLoaded]);
-
-  // Manual save function - saves to Supabase database
+  // Save function - persists to Supabase database and notifies listeners
   const save = useCallback(async () => {
     const saveUserId = targetUserIdRef.current || userId;
-    if (!accessToken || !saveUserId) {
-      console.warn(`✗ [${key}] Cannot save: ${!accessToken ? 'no access token' : 'no target user ID'}`);
+    if (!accessToken || !saveUserId || !isLoadedRef.current) {
       return;
     }
 
     try {
       const currentValue = valueRef.current;
       const serialized = JSON.stringify(currentValue);
-
-      console.log(`[${key}] Saving to Supabase database for user ${saveUserId}...`);
+      if (serialized === lastSavedRef.current) {
+        hasUnsavedRef.current = false;
+        setHasUnsavedChanges(false);
+        return;
+      }
 
       // Upsert to Supabase database
       const { error } = await supabase
@@ -161,6 +163,7 @@ export function useSupabasePersistedState<T>(
           user_id: saveUserId,
           data_key: key,
           data_value: currentValue,
+          updated_at: new Date().toISOString(),
         }, {
           onConflict: 'user_id,data_key'
         });
@@ -171,26 +174,47 @@ export function useSupabasePersistedState<T>(
       }
 
       lastSavedRef.current = serialized;
+      hasUnsavedRef.current = false;
       setHasUnsavedChanges(false);
-      console.log(`✓ [${key}] SAVED to Supabase database`);
-
-      // Verify it was saved
-      const { data: verification } = await supabase
-        .from('user_data')
-        .select('data_value')
-        .eq('user_id', saveUserId)
-        .eq('data_key', key)
-        .maybeSingle();
-
-      if (verification) {
-        console.log(`✓ [${key}] VERIFIED: Data exists in database`);
-      } else {
-        console.error(`✗ [${key}] ERROR: Data was not saved to database!`);
+      console.log(`✓ [${key}] AUTO-SAVED to Supabase database`);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('tmd:data-saved', { detail: { key } }));
       }
     } catch (err) {
       console.error(`✗ [${key}] Error saving:`, err);
     }
   }, [accessToken, userId, key]);
+
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
+
+  // 4. Automatic debounced save on state changes
+  useEffect(() => {
+    if (!isLoaded || !accessToken || !userId) return;
+    const serialized = JSON.stringify(value);
+    const isDirty = serialized !== lastSavedRef.current;
+    hasUnsavedRef.current = isDirty;
+    setHasUnsavedChanges(isDirty);
+    if (!isDirty) return;
+
+    const timer = window.setTimeout(() => {
+      save();
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [value, isLoaded, accessToken, userId, save]);
+
+  // 5. Flush pending unsaved changes when component unmounts
+  useEffect(() => {
+    return () => {
+      if (hasUnsavedRef.current && isLoadedRef.current) {
+        saveRef.current();
+      }
+    };
+  }, []);
 
   return [value, setValue, save, hasUnsavedChanges, isLoaded];
 }

@@ -142,25 +142,6 @@ export default function DailyActivities({ activePerson, partner1Name, partner2Na
 
   return (
     <div className="space-y-6">
-      {/* Header with Save */}
-      <div className="flex items-center justify-between">
-        <div />
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            showSaved
-              ? 'bg-green-100 text-green-700 border border-green-300'
-              : hasUnsavedChanges
-              ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-          }`}
-        >
-          <Save className="w-4 h-4" />
-          {showSaved ? 'Saved!' : hasUnsavedChanges ? 'Save Habits' : 'All Saved'}
-        </button>
-      </div>
-
       {/* Overall Progress — based on today's checkboxes */}
       <div className="bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-6 border border-gray-200 dark:border-gray-700 shadow-xs">
         <div className="flex items-center justify-between mb-3 sm:mb-4">

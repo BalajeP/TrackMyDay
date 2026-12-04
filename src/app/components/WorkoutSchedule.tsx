@@ -333,25 +333,6 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
 
   return (
     <div className="space-y-6">
-      {/* Header with Save */}
-      <div className="flex items-center justify-between">
-        <div />
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            showSaved
-              ? 'bg-green-100 text-green-700 border border-green-300'
-              : hasUnsavedChanges
-                ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-          }`}
-        >
-          <Save className="w-4 h-4" />
-          {showSaved ? 'Saved!' : hasUnsavedChanges ? 'Save Workout' : 'All Saved'}
-        </button>
-      </div>
-
       {/* Time Frame Selector */}
       <div className="flex gap-1.5 sm:gap-2">
         <button

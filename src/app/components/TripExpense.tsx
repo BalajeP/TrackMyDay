@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
+import { useTouchDragReorder } from '../hooks/useTouchDragReorder';
 import { Plus, Trash2, ChevronDown, ChevronRight, ChevronLeft, Search, Edit2, Check, X, FileText, Download, RotateCw, Calculator, Filter, GripVertical, Zap, UserX, UserCheck, Clock, ArrowUp, ArrowDown, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import ConfirmDialog from './ConfirmDialog';
@@ -76,6 +77,25 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
 
   const [draggedTripId, setDraggedTripId] = useState<string | null>(null);
   const [canDragId, setCanDragId] = useState<string | null>(null);
+
+  const reorderTrips = useCallback(
+    (draggedId: string, targetId: string) => {
+      if (!draggedId || draggedId === targetId) return;
+      setState((prev) => {
+        const draggedIdx = prev.trips.findIndex((t) => t.id === draggedId);
+        const targetIdx = prev.trips.findIndex((t) => t.id === targetId);
+        if (draggedIdx === -1 || targetIdx === -1) return prev;
+        const newTrips = [...prev.trips];
+        const [removed] = newTrips.splice(draggedIdx, 1);
+        newTrips.splice(targetIdx, 0, removed);
+        return { ...prev, trips: newTrips };
+      });
+    },
+    [setState]
+  );
+
+  const { touchDraggingId: touchDraggingTripId, startTouchDrag: startTripTouchDrag } =
+    useTouchDragReorder(reorderTrips);
 
   const [showAddColMenu, setShowAddColMenu] = useState<string | null>(null); // tripId
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null); // tripId
@@ -1183,6 +1203,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
               return (
                 <div
                   key={trip.id}
+                  data-reorder-id={trip.id}
                   draggable={canDragId === trip.id}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move';
@@ -1193,14 +1214,7 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                   }}
                   onDrop={() => {
                     if (draggedTripId && draggedTripId !== trip.id) {
-                      const draggedIdx = activeState.trips.findIndex((t) => t.id === draggedTripId);
-                      const targetIdx = activeState.trips.findIndex((t) => t.id === trip.id);
-                      if (draggedIdx !== -1 && targetIdx !== -1) {
-                        const newTrips = [...activeState.trips];
-                        const [removed] = newTrips.splice(draggedIdx, 1);
-                        newTrips.splice(targetIdx, 0, removed);
-                        setState((prev) => ({ ...prev, trips: newTrips }));
-                      }
+                      reorderTrips(draggedTripId, trip.id);
                     }
                     setDraggedTripId(null);
                     setCanDragId(null);
@@ -1210,7 +1224,9 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                     setCanDragId(null);
                   }}
                   className={`border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm overflow-hidden bg-white dark:bg-gray-800 transition-all duration-200 ${
-                    draggedTripId === trip.id ? 'opacity-40 border-dashed border-indigo-400' : ''
+                    draggedTripId === trip.id || touchDraggingTripId === trip.id
+                      ? 'opacity-50 border-dashed border-indigo-400 ring-2 ring-indigo-400/50'
+                      : ''
                   }`}
                 >
                   {/* Trip Card Header */}
@@ -1222,7 +1238,11 @@ export default function TripExpense({ activePerson, partner1Name, partner2Name, 
                       <div
                         onMouseDown={(e) => { e.stopPropagation(); setCanDragId(trip.id); }}
                         onMouseUp={(e) => { e.stopPropagation(); setCanDragId(null); }}
-                        className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        onTouchStart={(e) => {
+                          if (!isReadOnly) startTripTouchDrag(trip.id, e);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab active:cursor-grabbing touch-none select-none flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 -m-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
                         title="Drag to reorder"
                       >
                         <GripVertical className="w-4 h-4" />

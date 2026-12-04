@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
+import { useTouchDragReorder } from '../hooks/useTouchDragReorder';
 import TripExpense from './TripExpense';
 import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO } from 'date-fns';
 import { jsPDF } from 'jspdf';
@@ -354,6 +355,28 @@ export default function Expenditure({
   // Expense Card Sorting State (a-z, z-a, amount-desc, amount-asc, custom)
   const [cardSortOption, setCardSortOption] = useState<CardSortOption>('custom');
 
+  const reorderExpenseCards = useCallback(
+    (draggedId: string, targetId: string) => {
+      if (!draggedId || draggedId === targetId) return;
+      setActiveItemsList((prev) => {
+        const draggedIdx = prev.findIndex((e) => e.id === draggedId);
+        const targetIdx = prev.findIndex((e) => e.id === targetId);
+        if (draggedIdx === -1 || targetIdx === -1) return prev;
+        const newList = [...prev];
+        const [removed] = newList.splice(draggedIdx, 1);
+        newList.splice(targetIdx, 0, removed);
+        return newList;
+      });
+      if (cardSortOption !== 'custom') {
+        setCardSortOption('custom');
+      }
+    },
+    [setActiveItemsList, cardSortOption]
+  );
+
+  const { touchDraggingId: touchDraggingExpenseId, startTouchDrag: startExpenseTouchDrag } =
+    useTouchDragReorder(reorderExpenseCards);
+
   // Individual Category Date Sort Order State ('asc' | 'desc')
   const [categoryDateSortOrder, setCategoryDateSortOrder] = useState<Record<string, 'asc' | 'desc'>>({});
 
@@ -572,40 +595,7 @@ export default function Expenditure({
     saveCredits();
     saveCreditCategories();
     saveTripRef.current();
-    setShowSaved(true);
-    setTimeout(() => setShowSaved(false), 2000);
   };
-
-  // Debounced auto-save effect for daily expenses (debit + credit) and categories
-  useEffect(() => {
-    if (
-      !hasUnsavedExpenses &&
-      !hasUnsavedCategories &&
-      !hasUnsavedCredits &&
-      !hasUnsavedCreditCategories
-    )
-      return;
-
-    const timer = setTimeout(() => {
-      saveExpenses();
-      saveCategories();
-      saveCredits();
-      saveCreditCategories();
-      setShowSaved(true);
-      setTimeout(() => setShowSaved(false), 2000);
-    }, 600);
-
-    return () => clearTimeout(timer);
-  }, [
-    hasUnsavedExpenses,
-    hasUnsavedCategories,
-    hasUnsavedCredits,
-    hasUnsavedCreditCategories,
-    saveExpenses,
-    saveCategories,
-    saveCredits,
-    saveCreditCategories,
-  ]);
 
   // Partner Filter
   const partnerExpenses = useMemo(() => {
@@ -1517,22 +1507,6 @@ export default function Expenditure({
             <span>Trip Expenses</span>
           </button>
         </div>
-
-        {/* Auto Save Status & Button */}
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges && !showSaved}
-          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-            showSaved
-              ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-300 dark:border-green-800'
-              : hasUnsavedChanges
-                ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-default border border-transparent dark:border-gray-700'
-          }`}
-        >
-          <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          {showSaved ? 'Auto Saved!' : hasUnsavedChanges ? 'Auto Saving...' : 'Auto Saved ✓'}
-        </button>
       </div>
 
       {/* Daily Expenses View */}
@@ -1585,21 +1559,15 @@ export default function Expenditure({
             </button>
           </div>
 
-          {/* Net Balance Pill for Selected Period */}
+          {/* Remaining Purse Balance (In Hand = Credit - Debit) */}
           <div className="flex items-center justify-between sm:justify-end gap-2 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200/70 dark:border-gray-700 text-xs">
-            <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 font-semibold">
-              <Wallet className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
-              <span>Net ({activePeriodShortLabel}):</span>
+            <div className="flex items-center gap-1.5 font-bold">
+              <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-gray-500 dark:text-gray-400">In Hand ({activePeriodShortLabel}):</span>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 font-extrabold">
+                {netPeriodBalance < 0 ? '-' : ''}₹{Math.abs(netPeriodBalance).toFixed(2)}
+              </span>
             </div>
-            <span
-              className={`font-extrabold ${
-                netPeriodBalance >= 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              }`}
-            >
-              {netPeriodBalance >= 0 ? '+' : '-'}₹{Math.abs(netPeriodBalance).toFixed(2)}
-            </span>
           </div>
         </div>
 
@@ -2164,12 +2132,14 @@ export default function Expenditure({
             {sortedFilteredExpenses
               .map((expense) => {
                 const totalSpent = getExpenseTotal(expense);
-                const isDragging = draggedExpenseId === expense.id;
+                const isDragging =
+                  draggedExpenseId === expense.id || touchDraggingExpenseId === expense.id;
                 const isEditingThisCard = editingExpense?.id === expense.id;
 
                 return (
                   <div
                     key={expense.id}
+                    data-reorder-id={expense.id}
                     draggable={canDragExpenseId === expense.id}
                     onDragStart={(e) => {
                       e.dataTransfer.effectAllowed = 'move';
@@ -2180,14 +2150,7 @@ export default function Expenditure({
                     }}
                     onDrop={() => {
                       if (draggedExpenseId && draggedExpenseId !== expense.id) {
-                        const draggedIdx = activeItemsList.findIndex((e) => e.id === draggedExpenseId);
-                        const targetIdx = activeItemsList.findIndex((e) => e.id === expense.id);
-                        if (draggedIdx !== -1 && targetIdx !== -1) {
-                          const newList = [...activeItemsList];
-                          const [removed] = newList.splice(draggedIdx, 1);
-                          newList.splice(targetIdx, 0, removed);
-                          setActiveItemsList(newList);
-                        }
+                        reorderExpenseCards(draggedExpenseId, expense.id);
                       }
                       setDraggedExpenseId(null);
                       setCanDragExpenseId(null);
@@ -2213,7 +2176,11 @@ export default function Expenditure({
                       <div
                         onMouseDown={() => setCanDragExpenseId(expense.id)}
                         onMouseUp={() => setCanDragExpenseId(null)}
-                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-grab text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                        onTouchStart={(e) => {
+                          if (!isReadOnly) startExpenseTouchDrag(expense.id, e);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing touch-none select-none text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1.5 -m-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
                         title="Drag to reorder"
                       >
                         <GripVertical className="w-4 h-4" />

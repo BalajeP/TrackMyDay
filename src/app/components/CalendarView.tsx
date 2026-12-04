@@ -468,7 +468,7 @@ export default function CalendarView({
           </button>
         </div>
 
-        {/* Save, Import Sacred Events & Notification Status */}
+        {/* Import Sacred Events */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={handleImportSacredEvents}
@@ -477,21 +477,6 @@ export default function CalendarView({
           >
             <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 animate-pulse" />
             <span>{t('importSacredEvents', lang)}</span>
-          </button>
-
-          <button
-            onClick={handleSave}
-            disabled={!hasUnsavedChanges}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-              showSaved
-                ? 'bg-green-100 text-green-700 border border-green-300 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800'
-                : hasUnsavedChanges
-                  ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-            }`}
-          >
-            <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            {showSaved ? t('saved', lang) : hasUnsavedChanges ? t('saveCalendar', lang) : t('allSaved', lang)}
           </button>
         </div>
       </div>
@@ -1204,7 +1189,7 @@ export default function CalendarView({
           {/* Top Filter & Search Controls */}
           <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm flex flex-wrap items-center justify-between gap-3">
             {/* Search Input Bar */}
-            <div className="relative flex-1 min-w-[200px]">
+            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"

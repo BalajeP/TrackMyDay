@@ -1,15 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Clock,
   Calendar as CalendarIcon,
-  ArrowRight,
+  ArrowUpRight,
   RefreshCw,
-  Pencil,
+  Info,
   Sparkles,
-  CheckCircle2,
-  Database,
+  ThumbsUp,
+  ThumbsDown,
 } from 'lucide-react';
-import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import { format, isToday, isYesterday } from 'date-fns';
 import { supabase } from '../../lib/supabaseClient';
 import { AppUserProfile } from '../hooks/useAuth';
 
@@ -46,7 +46,6 @@ interface HomeProps {
   activePerson: 'partner1' | 'partner2' | 'both';
   pages: HomePageCardInfo[];
   onNavigate: (pageId: NavigablePageId) => void;
-  onOpenAccountSettings: () => void;
 }
 
 interface UserDataRow {
@@ -56,9 +55,108 @@ interface UserDataRow {
   updated_at?: string;
 }
 
+type MealMoodKind = 'start' | 'healthy' | 'junk' | 'mixed';
+
 interface PageSavedSummary {
   summary: string;
   lastSavedAt: string | null;
+  mealMood?: MealMoodKind;
+  expenseStats?: {
+    monthLabel: string;
+    spent: number;
+    inHand: number;
+  };
+}
+
+const LOGIN_QUOTES = [
+  "It's your day!",
+  "It's a good day!",
+  'Cheers - Celebrate small wins',
+  'Trust yourself - Believe in yourself',
+  'Keep blooming - Keep shining',
+  'Small steps - Big moves',
+  'Grace today - Kindness forever',
+  'Bright ahead - Future focused',
+  'All is well - Gratitude guaranteed',
+];
+
+interface PageVisualTheme {
+  orbGradient: string;
+  cardBg: string;
+  border: string;
+  pillBg: string;
+  glow: string;
+}
+
+const PAGE_THEMES: Record<NavigablePageId, PageVisualTheme> = {
+  activities: {
+    orbGradient: 'from-emerald-400 to-teal-600 shadow-emerald-500/35',
+    cardBg: 'from-emerald-50/90 via-white to-teal-50/70 dark:from-emerald-950/40 dark:via-gray-800 dark:to-teal-950/30',
+    border: 'border-emerald-200/80 dark:border-emerald-800/60 hover:border-emerald-400 dark:hover:border-emerald-600',
+    pillBg: 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
+    glow: 'hover:shadow-emerald-500/15',
+  },
+  meals: {
+    orbGradient: 'from-amber-400 to-orange-500 shadow-amber-500/35',
+    cardBg: 'from-amber-50/90 via-white to-orange-50/70 dark:from-amber-950/40 dark:via-gray-800 dark:to-orange-950/30',
+    border: 'border-amber-200/80 dark:border-amber-800/60 hover:border-amber-400 dark:hover:border-amber-600',
+    pillBg: 'bg-amber-100/90 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+    glow: 'hover:shadow-amber-500/15',
+  },
+  expenses: {
+    orbGradient: 'from-indigo-500 to-violet-600 shadow-indigo-500/35',
+    cardBg: 'from-indigo-50/90 via-white to-violet-50/70 dark:from-indigo-950/40 dark:via-gray-800 dark:to-violet-950/30',
+    border: 'border-indigo-200/80 dark:border-indigo-800/60 hover:border-indigo-400 dark:hover:border-indigo-600',
+    pillBg: 'bg-indigo-100/90 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300',
+    glow: 'hover:shadow-indigo-500/15',
+  },
+  tracking: {
+    orbGradient: 'from-purple-500 to-fuchsia-600 shadow-purple-500/35',
+    cardBg: 'from-purple-50/90 via-white to-fuchsia-50/70 dark:from-purple-950/40 dark:via-gray-800 dark:to-fuchsia-950/30',
+    border: 'border-purple-200/80 dark:border-purple-800/60 hover:border-purple-400 dark:hover:border-purple-600',
+    pillBg: 'bg-purple-100/90 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
+    glow: 'hover:shadow-purple-500/15',
+  },
+  workout: {
+    orbGradient: 'from-rose-400 to-pink-600 shadow-rose-500/35',
+    cardBg: 'from-rose-50/90 via-white to-pink-50/70 dark:from-rose-950/40 dark:via-gray-800 dark:to-pink-950/30',
+    border: 'border-rose-200/80 dark:border-rose-800/60 hover:border-rose-400 dark:hover:border-rose-600',
+    pillBg: 'bg-rose-100/90 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
+    glow: 'hover:shadow-rose-500/15',
+  },
+  plans: {
+    orbGradient: 'from-blue-500 to-cyan-600 shadow-blue-500/35',
+    cardBg: 'from-blue-50/90 via-white to-sky-50/70 dark:from-blue-950/40 dark:via-gray-800 dark:to-sky-950/30',
+    border: 'border-blue-200/80 dark:border-blue-800/60 hover:border-blue-400 dark:hover:border-blue-600',
+    pillBg: 'bg-blue-100/90 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+    glow: 'hover:shadow-blue-500/15',
+  },
+  calendar: {
+    orbGradient: 'from-teal-400 to-cyan-600 shadow-teal-500/35',
+    cardBg: 'from-teal-50/90 via-white to-cyan-50/70 dark:from-teal-950/40 dark:via-gray-800 dark:to-cyan-950/30',
+    border: 'border-teal-200/80 dark:border-teal-800/60 hover:border-teal-400 dark:hover:border-teal-600',
+    pillBg: 'bg-teal-100/90 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300',
+    glow: 'hover:shadow-teal-500/15',
+  },
+};
+
+function pickSessionQuote(userId?: string): string {
+  const sessionKey = `tmd_session_quote_${userId || 'guest'}`;
+  const lastIdxKey = `tmd_last_quote_idx_${userId || 'guest'}`;
+  try {
+    const existing = sessionStorage.getItem(sessionKey);
+    if (existing) return existing;
+
+    const prevIdx = Number(localStorage.getItem(lastIdxKey) ?? '-1');
+    const candidates = LOGIN_QUOTES.map((_, idx) => idx).filter((idx) => idx !== prevIdx);
+    const chosenIdx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+    const chosenQuote = LOGIN_QUOTES[chosenIdx];
+    sessionStorage.setItem(sessionKey, chosenQuote);
+    localStorage.setItem(lastIdxKey, String(chosenIdx));
+    return chosenQuote;
+  } catch {
+    return LOGIN_QUOTES[Math.floor(Math.random() * LOGIN_QUOTES.length)];
+  }
 }
 
 function formatLastSavedLabel(isoString: string | null): string {
@@ -88,78 +186,142 @@ function pickNewestTimestamp(...dates: (string | undefined | null)[]): string | 
   return bestIso;
 }
 
+interface RawExpenseRecord {
+  person?: string;
+  date?: string;
+  amount?: number;
+  items?: { date?: string; amount?: number }[];
+}
+
+function sumMonthlyAmount(records: unknown, activePerson: string, monthPrefix: string): number {
+  if (!Array.isArray(records)) return 0;
+  return (records as RawExpenseRecord[])
+    .filter((exp) => !exp.person || exp.person === activePerson)
+    .reduce((total, exp) => {
+      if (Array.isArray(exp.items) && exp.items.length > 0) {
+        const itemsSum = exp.items
+          .filter((item) => !item.date || item.date.startsWith(monthPrefix))
+          .reduce((s, item) => s + (Number(item.amount) || 0), 0);
+        return total + itemsSum;
+      }
+      return total + (!exp.date || exp.date.startsWith(monthPrefix) ? Number(exp.amount) || 0 : 0);
+    }, 0);
+}
+
+const MEAL_COLUMN_KEYS = ['morningDrink', 'breakfast', 'snacks', 'lunch', 'fruit', 'dinner'] as const;
+
 function buildPageSummary(
   pageId: NavigablePageId,
   rowsByKey: Record<string, UserDataRow>,
   activePerson: string,
   userProfile: AppUserProfile | null
 ): PageSavedSummary {
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+
   if (pageId === 'activities') {
     const row = rowsByKey[`habit_data_${activePerson}`];
     if (!row) return { summary: 'No habits saved yet', lastSavedAt: null };
     const val = (row.data_value || {}) as {
       habits?: { id: string }[];
-      todos?: { id: string; completed?: boolean }[];
-      checks?: Record<string, Record<string, boolean>>;
+      logs?: { habitId: string; date: string; completed: boolean }[];
     };
-    const habitsCount = Array.isArray(val.habits) ? val.habits.length : 0;
-    const todosCount = Array.isArray(val.todos) ? val.todos.length : 0;
-    const todayKey = format(new Date(), 'yyyy-MM-dd');
-    const doneToday = Array.isArray(val.habits)
-      ? val.habits.filter((h) => Boolean(val.checks?.[h.id]?.[todayKey])).length
-      : 0;
+    const habits = Array.isArray(val.habits) ? val.habits : [];
+    const logs = Array.isArray(val.logs) ? val.logs : [];
+    const doneToday = habits.filter((h) =>
+      logs.some((l) => l.habitId === h.id && l.date === todayStr && l.completed)
+    ).length;
+    const pct = habits.length > 0 ? Math.round((doneToday / habits.length) * 100) : 0;
     return {
-      summary: `${doneToday}/${habitsCount} habits today • ${todosCount} to-dos`,
+      summary: `${doneToday}/${habits.length} habits today (${pct}%)`,
       lastSavedAt: row.updated_at || null,
     };
   }
 
   if (pageId === 'meals') {
     const row = rowsByKey['meals_plan'];
-    if (!row) return { summary: 'No meals planned yet', lastSavedAt: null };
-    const plan = (row.data_value || {}) as Record<string, Record<string, { planned?: string; actual?: string }>>;
-    const days = Object.keys(plan);
-    let mealCount = 0;
-    days.forEach((d) => {
-      Object.values(plan[d] || {}).forEach((entry) => {
-        if (entry?.planned || entry?.actual) mealCount++;
-      });
+    const plan = (row?.data_value || {}) as Record<
+      string,
+      Record<string, { planned?: string; status?: string; actual?: string }>
+    >;
+    const todayMeals = plan[todayStr] || {};
+    let cookedCount = 0;
+    let ateOutCount = 0;
+
+    MEAL_COLUMN_KEYS.forEach((colKey) => {
+      const entry = todayMeals[colKey];
+      if (!entry) return;
+      if (entry.status === 'cooked') cookedCount++;
+      else if (entry.status === 'ate-out') ateOutCount++;
     });
+
+    if (cookedCount === 0 && ateOutCount === 0) {
+      return {
+        summary: 'Home or Junk',
+        mealMood: 'start',
+        lastSavedAt: row?.updated_at || null,
+      };
+    }
+
+    if (cookedCount > ateOutCount) {
+      return {
+        summary: `Home foods only and it's a healthy day (${cookedCount}/6)`,
+        mealMood: 'healthy',
+        lastSavedAt: row?.updated_at || null,
+      };
+    }
+
+    if (ateOutCount > cookedCount) {
+      return {
+        summary: `It's a junk day (${ateOutCount}/6 outside)`,
+        mealMood: 'junk',
+        lastSavedAt: row?.updated_at || null,
+      };
+    }
+
     return {
-      summary: `${mealCount} meals across ${days.length} ${days.length === 1 ? 'day' : 'days'}`,
-      lastSavedAt: row.updated_at || null,
+      summary: `${cookedCount} Home • ${ateOutCount} Junk today`,
+      mealMood: 'mixed',
+      lastSavedAt: row?.updated_at || null,
     };
   }
 
   if (pageId === 'expenses') {
     const debitRow = rowsByKey['expenses'];
-    const creditRow = rowsByKey['expenses_credits'];
+    const creditRow = rowsByKey['credits'] || rowsByKey['expenses_credits'];
     const tripRow = rowsByKey['trip_expenses'];
     const isSubUser = userProfile?.isMainAdmin === false;
     const newest = isSubUser
       ? pickNewestTimestamp(tripRow?.updated_at)
       : pickNewestTimestamp(debitRow?.updated_at, creditRow?.updated_at, tripRow?.updated_at);
-    if (!newest) return { summary: 'No expenses or trips saved yet', lastSavedAt: null };
-
-    const tripState = (tripRow?.data_value || {}) as { trips?: { id?: string }[] };
-    const allTrips = Array.isArray(tripState.trips) ? tripState.trips : [];
-    const allowedTripIds = userProfile?.allowedTripIds || ['*'];
-    const visibleTrips =
-      !isSubUser || allowedTripIds.includes('*')
-        ? allTrips.length
-        : allTrips.filter((tr) => tr.id && allowedTripIds.includes(tr.id)).length;
 
     if (isSubUser) {
+      const tripState = (tripRow?.data_value || {}) as { trips?: { id?: string }[] };
+      const allTrips = Array.isArray(tripState.trips) ? tripState.trips : [];
+      const allowedTripIds = userProfile?.allowedTripIds || ['*'];
+      const visibleTrips = allowedTripIds.includes('*')
+        ? allTrips.length
+        : allTrips.filter((tr) => tr.id && allowedTripIds.includes(tr.id)).length;
       return {
         summary: `${visibleTrips} ${visibleTrips === 1 ? 'trip' : 'trips'} accessible`,
         lastSavedAt: newest,
       };
     }
 
-    const debits = Array.isArray(debitRow?.data_value) ? debitRow.data_value.length : 0;
-    const credits = Array.isArray(creditRow?.data_value) ? creditRow.data_value.length : 0;
+    if (!newest) return { summary: 'No expenses saved yet', lastSavedAt: null };
+
+    const monthPrefix = format(new Date(), 'yyyy-MM');
+    const monthLabel = format(new Date(), 'MMM yyyy');
+    const monthDebit = sumMonthlyAmount(debitRow?.data_value, activePerson, monthPrefix);
+    const monthCredit = sumMonthlyAmount(creditRow?.data_value, activePerson, monthPrefix);
+    const inHandAmount = monthCredit - monthDebit;
+
     return {
-      summary: `${debits} debit • ${credits} credit • ${visibleTrips} ${visibleTrips === 1 ? 'trip' : 'trips'}`,
+      summary: `Spent (${monthLabel}): ₹${monthDebit.toFixed(2)}`,
+      expenseStats: {
+        monthLabel,
+        spent: monthDebit,
+        inHand: inHandAmount,
+      },
       lastSavedAt: newest,
     };
   }
@@ -168,15 +330,11 @@ function buildPageSummary(
     const catRow = rowsByKey['tracking_categories'];
     const remRow = rowsByKey['tracking_reminders'];
     const newest = pickNewestTimestamp(catRow?.updated_at, remRow?.updated_at);
-    if (!newest) return { summary: 'No reminders saved yet', lastSavedAt: null };
+    if (!newest) return { summary: '0 categories', lastSavedAt: null };
 
     const cats = Array.isArray(catRow?.data_value) ? catRow.data_value.length : 0;
-    const reminders = Array.isArray(remRow?.data_value)
-      ? (remRow.data_value as { completed?: boolean }[])
-      : [];
-    const pending = reminders.filter((r) => !r.completed).length;
     return {
-      summary: `${cats} categories • ${pending} pending reminders`,
+      summary: `${cats} ${cats === 1 ? 'category' : 'categories'}`,
       lastSavedAt: newest,
     };
   }
@@ -189,55 +347,62 @@ function buildPageSummary(
 
     const cats = Array.isArray(catRow?.data_value) ? catRow.data_value.length : 0;
     const weights = Array.isArray(weightRow?.data_value)
-      ? (weightRow.data_value as { weight?: number | string }[])
+      ? (weightRow.data_value as { id?: string; date?: string; weight?: number | string; person?: string }[])
       : [];
-    const latestWeight = weights.length > 0 ? weights[weights.length - 1]?.weight : undefined;
+    const personWeights = weights.filter((w) => !w.person || w.person === activePerson);
+    const sortedWeights = [...personWeights].sort((a, b) => {
+      const timeA = a.date ? new Date(a.date).getTime() : 0;
+      const timeB = b.date ? new Date(b.date).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return (b.id || '').localeCompare(a.id || '');
+    });
+    const latestWeight = sortedWeights.length > 0 ? sortedWeights[0]?.weight : undefined;
     return {
       summary:
         latestWeight !== undefined && latestWeight !== ''
           ? `${cats} workout groups • Latest: ${latestWeight} kg`
-          : `${cats} workout groups • ${weights.length} weight logs`,
+          : `${cats} workout groups • ${personWeights.length} weight logs`,
       lastSavedAt: newest,
     };
   }
 
   if (pageId === 'plans') {
     const row = rowsByKey['plans_data'];
-    if (!row) return { summary: 'No plans saved yet', lastSavedAt: null };
+    if (!row) return { summary: 'Short term: 0 • Long term: 0', lastSavedAt: null };
     const val = (row.data_value || {}) as {
-      plans?: { items?: { completed?: boolean }[] }[];
+      plans?: { type?: 'short_term' | 'long_term' }[];
     };
     const plansList = Array.isArray(val.plans) ? val.plans : [];
-    let totalItems = 0;
-    let completedItems = 0;
-    plansList.forEach((p) => {
-      (p.items || []).forEach((item) => {
-        totalItems++;
-        if (item.completed) completedItems++;
-      });
-    });
+    const shortCount = plansList.filter((p) => p.type === 'short_term').length;
+    const longCount = plansList.filter((p) => p.type === 'long_term').length;
     return {
-      summary: `${plansList.length} ${plansList.length === 1 ? 'plan' : 'plans'} • ${completedItems}/${totalItems} done`,
+      summary: `Short term: ${shortCount} • Long term: ${longCount}`,
       lastSavedAt: row.updated_at || null,
     };
   }
 
   if (pageId === 'calendar') {
     const row = rowsByKey['calendar_events'];
-    if (!row) return { summary: 'No events saved yet', lastSavedAt: null };
+    if (!row) return { summary: 'Create a memorable day', lastSavedAt: null };
     const events = Array.isArray(row.data_value)
-      ? (row.data_value as { title?: string; date?: string }[])
+      ? (row.data_value as { title?: string; date?: string; icon?: string }[])
       : [];
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const nextEvent = [...events]
-      .filter((ev) => ev.date && ev.date >= todayStr)
-      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))[0];
+    const todayEvents = events.filter((ev) => ev.date === todayStr && ev.title);
 
-    const nextLabel = nextEvent?.title
-      ? ` • Next: ${nextEvent.title.slice(0, 18)}${nextEvent.title.length > 18 ? '…' : ''} (${format(parseISO(nextEvent.date!), 'MMM d')})`
-      : '';
+    if (todayEvents.length === 0) {
+      return {
+        summary: 'Create a memorable day',
+        lastSavedAt: row.updated_at || null,
+      };
+    }
+
+    const formatted = todayEvents
+      .slice(0, 2)
+      .map((ev) => `${ev.icon ? `${ev.icon} ` : ''}${ev.title}`)
+      .join(', ');
+    const more = todayEvents.length > 2 ? ` +${todayEvents.length - 2} more` : '';
     return {
-      summary: `${events.length} ${events.length === 1 ? 'event' : 'events'}${nextLabel}`,
+      summary: `Today: ${formatted}${more}`,
       lastSavedAt: row.updated_at || null,
     };
   }
@@ -251,11 +416,35 @@ export default function Home({
   activePerson,
   pages,
   onNavigate,
-  onOpenAccountSettings,
 }: HomeProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [summaries, setSummaries] = useState<Record<string, PageSavedSummary>>({});
   const [loadingStats, setLoadingStats] = useState(false);
+  const [showWelcomeInfo, setShowWelcomeInfo] = useState(false);
+  const [loginQuote, setLoginQuote] = useState<string>(() => pickSessionQuote(userProfile?.id));
+  const welcomeInfoRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLoginQuote(pickSessionQuote(userProfile?.id));
+  }, [userProfile?.id]);
+
+  useEffect(() => {
+    if (!showWelcomeInfo) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (welcomeInfoRef.current && !welcomeInfoRef.current.contains(e.target as Node)) {
+        setShowWelcomeInfo(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowWelcomeInfo(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showWelcomeInfo]);
 
   // Live Date, Day, Time clock
   useEffect(() => {
@@ -281,7 +470,6 @@ export default function Home({
         return;
       }
 
-      // Prefer the active user's own record if both user_id and admin_id rows exist for a key
       const rowsByKey: Record<string, UserDataRow> = {};
       data.forEach((rawRow) => {
         const row = rawRow as UserDataRow;
@@ -301,27 +489,99 @@ export default function Home({
     } finally {
       setLoadingStats(false);
     }
-  }, [userProfile?.id, userProfile?.isMainAdmin, userProfile?.adminId, pages, activePerson]);
+  }, [userProfile, pages, activePerson]);
 
   useEffect(() => {
     fetchLastSavedDetails();
+    const handleFocusOrSaved = () => fetchLastSavedDetails();
+    window.addEventListener('focus', handleFocusOrSaved);
+    window.addEventListener('tmd:data-saved', handleFocusOrSaved);
+    return () => {
+      window.removeEventListener('focus', handleFocusOrSaved);
+      window.removeEventListener('tmd:data-saved', handleFocusOrSaved);
+    };
   }, [fetchLastSavedDetails]);
 
   const displayName =
     activeUserProfile.name || userProfile?.name || userProfile?.username || 'User';
   const customWelcome = activeUserProfile.welcomeNote?.trim();
-  const welcomeMessage =
-    customWelcome || `welcome Dude "${displayName}" TrackMyDude`;
+  const welcomeMessage = customWelcome || `Welcome ${displayName}`;
+
+  const renderSummaryPill = (page: HomePageCardInfo, info?: PageSavedSummary, theme?: PageVisualTheme) => {
+    if (loadingStats && !info) {
+      return <span className="text-xs text-gray-400">Syncing...</span>;
+    }
+
+    if (page.id === 'meals' && info?.mealMood) {
+      if (info.mealMood === 'start') {
+        return (
+          <span className="inline-flex items-center gap-2 text-xs font-bold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+              <span>Home</span>
+              <ThumbsUp className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-gray-400 text-[11px]">or</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
+              <span>Junk</span>
+              <ThumbsDown className="w-3.5 h-3.5" />
+            </span>
+          </span>
+        );
+      }
+
+      if (info.mealMood === 'healthy') {
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-2xl text-[11px] sm:text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 leading-snug">
+            <ThumbsUp className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{info.summary}</span>
+          </span>
+        );
+      }
+
+      if (info.mealMood === 'junk') {
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-2xl text-[11px] sm:text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 leading-snug">
+            <ThumbsDown className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{info.summary}</span>
+          </span>
+        );
+      }
+    }
+
+    if (page.id === 'expenses' && info?.expenseStats) {
+      const { monthLabel, spent, inHand } = info.expenseStats;
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
+            Spent ({monthLabel}): ₹{spent.toFixed(2)}
+          </span>
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+            In Hand: {inHand < 0 ? '-' : ''}₹{Math.abs(inHand).toFixed(2)}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <span
+        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+          theme?.pillBg || 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+        }`}
+      >
+        {info?.summary || 'Ready'}
+      </span>
+    );
+  };
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Welcome Banner + Live Date / Day / Time */}
-      <section className="relative overflow-hidden rounded-2xl border border-indigo-100 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-600 via-indigo-600 to-purple-700 text-white shadow-lg p-4 sm:p-6">
+    <div className="space-y-6 sm:space-y-7">
+      {/* Welcome Banner + Inspiring Login Quote + Live Date / Day / Time */}
+      <section className="relative rounded-3xl border border-indigo-100 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-600 via-indigo-600 to-purple-700 text-white shadow-xl p-4 sm:p-6">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-          {/* Left: User Avatar & Customizable Welcome Note */}
-          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+          {/* Left: User Avatar & Welcome Quote + Info Icon + Daily Uplifting Quote */}
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <div
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white/80 shadow-md flex-shrink-0 font-bold text-lg sm:text-2xl"
+              className="w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white/85 shadow-lg flex-shrink-0 font-bold text-lg sm:text-2xl"
               style={{ backgroundColor: activeUserProfile.bgColor || '#4F46E5' }}
             >
               {activeUserProfile.avatarType === 'photo' && activeUserProfile.photo ? (
@@ -339,35 +599,45 @@ export default function Home({
               )}
             </div>
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[10px] sm:text-[11px] font-semibold backdrop-blur-xs">
-                  <Sparkles className="w-3 h-3 text-amber-300" />
-                  <span>Home Hub</span>
-                </span>
-                <span className="text-[11px] text-indigo-100 font-medium">
-                  @{userProfile?.username || 'user'} •{' '}
-                  {userProfile?.isMainAdmin ? 'Main Admin' : 'Sub-Admin'}
-                </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight break-words leading-snug">
+                  {welcomeMessage}
+                </h2>
+                <div ref={welcomeInfoRef} className="relative inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowWelcomeInfo((v) => !v)}
+                    title="To customize welcome note, visit App Settings -> Account Info"
+                    aria-label="How to customize welcome note"
+                    className="p-1 rounded-full text-indigo-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+                  >
+                    <Info className="w-4 h-4" />
+                  </button>
+                  {showWelcomeInfo && (
+                    <div className="fixed inset-x-4 top-28 sm:inset-x-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 z-30 max-w-xs sm:w-64 mx-auto sm:mx-0 rounded-xl bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-indigo-100 dark:border-gray-700 shadow-xl p-3 text-xs animate-in fade-in zoom-in-95 duration-150">
+                      <p className="leading-relaxed">
+                        To customize your welcome note, visit{' '}
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                          App Settings → Account Info
+                        </span>
+                        .
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight break-words leading-snug">
-                {welcomeMessage}
-              </h2>
-
-              <button
-                type="button"
-                onClick={onOpenAccountSettings}
-                className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-indigo-100 hover:text-white underline-offset-2 hover:underline cursor-pointer pt-0.5"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>{customWelcome ? 'Edit welcome note' : 'Customize welcome note'}</span>
-              </button>
+              {/* Rotating Positive Quote Per Login */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs sm:text-sm font-medium text-indigo-50 border border-white/15">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
+                <span>{loginQuote}</span>
+              </div>
             </div>
           </div>
 
           {/* Right: Live Date, Day & Time */}
-          <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-4 py-3 flex sm:flex-col items-center sm:items-end justify-between gap-2 flex-shrink-0">
+          <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-3 flex sm:flex-col items-center sm:items-end justify-between gap-2 flex-shrink-0">
             <div className="flex items-center gap-2 text-white">
               <Clock className="w-4 h-4 text-indigo-200 flex-shrink-0" />
               <span className="text-lg sm:text-2xl font-black tracking-tight tabular-nums">
@@ -384,78 +654,96 @@ export default function Home({
         </div>
       </section>
 
-      {/* Short-Form Overview & Quick Navigation to All Other Pages */}
-      <section className="space-y-3 sm:space-y-4">
+      {/* Quick View Section Header + Floating Colorful Page Orbs Strip */}
+      <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-              <Database className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>All Pages &amp; Last Saved Snapshot</span>
+            <h3 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">
+              Quick View
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Tap any card to jump directly to that section
+              Live overview &amp; one-tap jump to any tracker
             </p>
           </div>
           <button
             type="button"
             onClick={fetchLastSavedDetails}
             disabled={loadingStats}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-2xs cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all shadow-xs cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+        {/* Innovative Floating Circular Quick-Jump Bar */}
+        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar touch-scroll py-2 px-1">
+          {pages.map((page) => {
+            const Icon = page.icon;
+            const theme = PAGE_THEMES[page.id];
+            return (
+              <button
+                key={`orb-${page.id}`}
+                type="button"
+                onClick={() => onNavigate(page.id)}
+                className="group flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer"
+                title={`Open ${page.label}`}
+              >
+                <div
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br ${theme.orbGradient} text-white flex items-center justify-center shadow-lg ring-4 ring-white dark:ring-gray-900 group-hover:-translate-y-1.5 group-hover:scale-110 transition-all duration-200`}
+                >
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
+                </div>
+                <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                  {page.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Floating Colorful Capsule List (2-column staggered vibrant pills on desktop, single stack on mobile) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 pt-1">
           {pages.map((page) => {
             const Icon = page.icon;
             const info = summaries[page.id];
-            const hasSaved = Boolean(info?.lastSavedAt);
+            const theme = PAGE_THEMES[page.id];
 
             return (
               <button
                 key={page.id}
                 type="button"
                 onClick={() => onNavigate(page.id)}
-                className="group text-left bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer flex flex-col justify-between gap-3.5"
+                className={`group relative text-left rounded-3xl border bg-gradient-to-br ${theme.cardBg} ${theme.border} ${theme.glow} p-4 sm:p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-4`}
               >
-                {/* Top Row: Icon + Title + Arrow */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center flex-shrink-0 ${page.bgClass}`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
+                {/* Floating Circular Colored Icon Medallion */}
+                <div
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br ${theme.orbGradient} text-white flex items-center justify-center shadow-lg ring-4 ring-white/90 dark:ring-gray-800 flex-shrink-0 group-hover:scale-110 group-hover:rotate-3 transition-all duration-200`}
+                >
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
+                </div>
+
+                {/* Page Title, Short Description, Synced Quick View Pill & Last Saved */}
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      <h4 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 truncate">
                         {page.label}
                       </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
+                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
                         {page.desc}
                       </p>
                     </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
-                </div>
-
-                {/* Bottom Strip: Short-Form Data Summary & Last Saved Time */}
-                <div className="pt-2.5 border-t border-gray-100 dark:border-gray-750 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-200">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 flex-shrink-0 ${
-                        hasSaved ? 'text-emerald-500' : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span className="truncate">
-                      {loadingStats && !info ? 'Loading snapshot...' : info?.summary || 'Ready'}
+                    <span className="w-7 h-7 rounded-full bg-white/90 dark:bg-gray-700/80 border border-gray-200/70 dark:border-gray-600 flex items-center justify-center text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all flex-shrink-0 shadow-2xs">
+                      <ArrowUpRight className="w-4 h-4" />
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-gray-500">
-                    <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span className="truncate">
-                      Last saved: {loadingStats && !info ? '...' : formatLastSavedLabel(info?.lastSavedAt || null)}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    {renderSummaryPill(page, info, theme)}
+                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-400 dark:text-gray-500 font-medium">
+                      <Clock className="w-3 h-3 flex-shrink-0" />
+                      <span>{loadingStats && !info ? '...' : formatLastSavedLabel(info?.lastSavedAt || null)}</span>
                     </span>
                   </div>
                 </div>

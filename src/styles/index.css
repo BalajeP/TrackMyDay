@@ -5,7 +5,13 @@
 /* Mobile responsiveness & touch UX improvements */
 html, body {
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: contain;
+  overflow-x: clip;
+  max-width: 100%;
   touch-action: manipulation;
 }
 

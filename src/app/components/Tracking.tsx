@@ -242,16 +242,16 @@ function VisibilityPopover({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-30 bg-white rounded-xl shadow-lg border border-gray-200 py-1 min-w-[210px]">
-          <p className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide border-b border-gray-100 mb-1">
+        <div className="absolute right-0 top-full mt-1 z-30 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 min-w-[210px] max-w-[calc(100vw-2.5rem)]">
+          <p className="px-3 py-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide border-b border-gray-100 dark:border-gray-700 mb-1">
             Category visible to
           </p>
           {options.map((opt) => (
             <button
               key={opt.value}
               onClick={() => { onChange(categoryId, opt.value); setOpen(false); }}
-              className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
-                currentPerson === opt.value ? 'text-indigo-600 font-medium' : 'text-gray-700'
+              className={`w-full flex items-center gap-2 px-3 py-2 text-xs sm:text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
+                currentPerson === opt.value ? 'text-indigo-600 dark:text-indigo-400 font-medium' : 'text-gray-700 dark:text-gray-200'
               }`}
             >
               {opt.value === 'both' ? (
@@ -334,22 +334,6 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
   useEffect(() => {
     onUnsavedChanges?.(hasUnsavedChanges, () => { saveCategories(); });
   }, [hasUnsavedChanges]);
-
-  // Auto-save changes to Supabase database so data is always saved
-  useEffect(() => {
-    if (hasUnsavedChanges) {
-      const timer = setTimeout(() => {
-        saveCategories();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [categories, hasUnsavedChanges, saveCategories]);
-
-  const handleSave = () => {
-    saveCategories();
-    setShowSaved(true);
-    setTimeout(() => setShowSaved(false), 2000);
-  };
 
   const addCategory = () => {
     if (!newCategoryName.trim()) return;
@@ -520,25 +504,6 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
 
   return (
     <div className="space-y-6">
-      {/* Header with Save */}
-      <div className="flex items-center justify-between">
-        <div />
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges}
-          className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-            showSaved
-              ? 'bg-green-100 text-green-700 border border-green-300'
-              : hasUnsavedChanges
-              ? 'bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shadow-xs'
-              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-          }`}
-        >
-          <Save className="w-4 h-4" />
-          {showSaved ? 'Saved!' : hasUnsavedChanges ? 'Saving...' : 'All Saved'}
-        </button>
-      </div>
-
       {/* Add new category */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
         <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 sm:mb-4">Add New Tracking Category</h2>
