@@ -140,6 +140,21 @@ export function useSupabasePersistedState<T>(
       });
   }, [accessToken, key, userId, isSubUser, adminId]);
 
+  // Listen for external updates (e.g., Bank SMS quick-add modal saving directly to Supabase)
+  useEffect(() => {
+    const handleExternalUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ key?: string; data?: T }>).detail;
+      if (detail?.key === key && detail.data !== undefined) {
+        lastSavedRef.current = JSON.stringify(detail.data);
+        hasUnsavedRef.current = false;
+        setHasUnsavedChanges(false);
+        setValue(detail.data);
+      }
+    };
+    window.addEventListener('tmd:external-data-updated', handleExternalUpdate);
+    return () => window.removeEventListener('tmd:external-data-updated', handleExternalUpdate);
+  }, [key]);
+
   // Save function - persists to Supabase database and notifies listeners
   const save = useCallback(async () => {
     const saveUserId = targetUserIdRef.current || userId;

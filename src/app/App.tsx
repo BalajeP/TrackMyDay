@@ -40,9 +40,13 @@ import {
   Compass,
   ChevronRight,
   Home as HomeIcon,
+  MessageSquareText,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import Home, { HomePageCardInfo } from './components/Home';
+import BankSmsPromptModal, { QueuedBankSmsAlert } from './components/BankSmsPromptModal';
+import BankSmsSettingsPanel from './components/BankSmsSettingsPanel';
+import { parseBankTransactionSms } from './utils/bankSmsParser';
 import DailyActivities from './components/DailyActivities';
 import MealSchedule from './components/MealSchedule';
 import WorkoutSchedule from './components/WorkoutSchedule';
@@ -194,7 +198,7 @@ function SettingsModal({
   onClose: () => void;
 }) {
   const isMainAdmin = userProfile?.isMainAdmin || false;
-  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'theme' | 'language' | 'password' | 'guide' | 'users'>('account');
+  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'theme' | 'language' | 'password' | 'guide' | 'users' | 'bank_sms'>('account');
 
   // Account Info edit state
   const [profileNameInput, setProfileNameInput] = useState(partner1.name || userProfile?.name || '');
@@ -416,6 +420,7 @@ function SettingsModal({
     { id: 'language' as const, label: 'Language', icon: Globe },
     { id: 'password' as const, label: 'Change Password', icon: KeyRound },
     { id: 'guide' as const, label: 'User Guide & Assist', icon: BookOpen, badge: 'Help' },
+    ...(isMainAdmin ? [{ id: 'bank_sms' as const, label: 'Bank SMS Sync', icon: MessageSquareText, badge: 'Auto' }] : []),
     ...(isMainAdmin ? [{ id: 'users' as const, label: 'Sub-Tenant Creation', icon: Users, badge: 'Admin' }] : []),
   ];
 
@@ -728,6 +733,11 @@ function SettingsModal({
                   />
                 )}
               </div>
+            )}
+
+            {/* 4B. BANK SMS AUTO-SYNC SECTION */}
+            {activeSettingsTab === 'bank_sms' && isMainAdmin && userProfile?.id && (
+              <BankSmsSettingsPanel userId={userProfile.id} />
             )}
 
             {/* 5. USER GUIDE & HOW IT WORKS / ASSIST */}
@@ -1759,6 +1769,131 @@ export default function App() {
     };
   }, []);
 
+  // Bank SMS Auto-Prompt Queue (Debit / Credit incoming alerts)
+  const [pendingSmsAlerts, setPendingSmsAlerts] = useState<QueuedBankSmsAlert[]>([]);
+
+  useEffect(() => {
+    if (!userProfile?.id || !userProfile.isMainAdmin) {
+      setPendingSmsAlerts([]);
+      return;
+    }
+
+    let isMounted = true;
+
+    // 1. Parse URL deep-link / Web Share Target (?sms=...&sender=...)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlSms = params.get('sms') || params.get('text') || '';
+      const urlSender = params.get('sender') || params.get('title') || 'AD-AXISBK-S';
+      if (urlSms.trim()) {
+        const parsedFromUrl = parseBankTransactionSms(urlSms, urlSender);
+        if (parsedFromUrl) {
+          setPendingSmsAlerts((prev) => [parsedFromUrl, ...prev]);
+        }
+        params.delete('sms');
+        params.delete('text');
+        params.delete('sender');
+        params.delete('title');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
+
+    // 2. Fetch pending queued SMS rows from Supabase
+    const fetchPendingQueue = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('bank_sms_queue')
+          .select('id, sender, raw_message, tx_type, amount, merchant, tx_date, tx_time, account_last4')
+          .eq('user_id', userProfile.id)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: true });
+
+        if (!isMounted || error || !Array.isArray(data)) return;
+
+        const mapped: QueuedBankSmsAlert[] = data.map((row) => ({
+          queueId: row.id,
+          sender: row.sender || 'Bank Alert',
+          rawMessage: row.raw_message,
+          txType: row.tx_type as 'debit' | 'credit',
+          amount: Number(row.amount) || 0,
+          merchant: row.merchant || 'Bank Transaction',
+          txDate: row.tx_date,
+          txTime: row.tx_time || '',
+          accountLast4: row.account_last4 || '',
+        }));
+
+        setPendingSmsAlerts((prev) => {
+          const deepLinks = prev.filter((item) => !item.queueId);
+          return [...deepLinks, ...mapped];
+        });
+      } catch {}
+    };
+
+    fetchPendingQueue();
+
+    // 3. Real-time subscription + window focus sync for incoming phone webhook alerts
+    const channel = supabase
+      .channel(`bank_sms_queue_${userProfile.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'bank_sms_queue',
+          filter: `user_id=eq.${userProfile.id}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id: string;
+            sender?: string;
+            raw_message: string;
+            tx_type: 'debit' | 'credit';
+            amount: number;
+            merchant?: string;
+            tx_date: string;
+            tx_time?: string;
+            account_last4?: string;
+            status?: string;
+          };
+          if (row.status !== 'pending') return;
+          const nextAlert: QueuedBankSmsAlert = {
+            queueId: row.id,
+            sender: row.sender || 'Bank Alert',
+            rawMessage: row.raw_message,
+            txType: row.tx_type,
+            amount: Number(row.amount) || 0,
+            merchant: row.merchant || 'Bank Transaction',
+            txDate: row.tx_date,
+            txTime: row.tx_time || '',
+            accountLast4: row.account_last4 || '',
+          };
+          setPendingSmsAlerts((prev) =>
+            prev.some((item) => item.queueId === nextAlert.queueId) ? prev : [...prev, nextAlert]
+          );
+        }
+      )
+      .subscribe();
+
+    const handleCustomAlert = (e: Event) => {
+      const detail = (e as CustomEvent<QueuedBankSmsAlert>).detail;
+      if (detail?.amount > 0) {
+        setPendingSmsAlerts((prev) => [detail, ...prev]);
+      }
+    };
+
+    window.addEventListener('focus', fetchPendingQueue);
+    window.addEventListener('tmd:open-bank-sms-alert', handleCustomAlert);
+
+    return () => {
+      isMounted = false;
+      supabase.removeChannel(channel);
+      window.removeEventListener('focus', fetchPendingQueue);
+      window.removeEventListener('tmd:open-bank-sms-alert', handleCustomAlert);
+    };
+  }, [userProfile?.id, userProfile?.isMainAdmin]);
+
   const handleToggleRadialMenu = () => {
     if (!showRadialMenu) {
       const rect = navMenuButtonRef.current?.getBoundingClientRect();
@@ -2468,6 +2603,19 @@ export default function App() {
             setActiveTab(tabId as Tab);
             setShowUserGuideModal(false);
           }}
+        />
+      )}
+
+      {pendingSmsAlerts.length > 0 && userProfile?.isMainAdmin && userProfile?.id && (
+        <BankSmsPromptModal
+          alert={pendingSmsAlerts[0]}
+          remainingCount={pendingSmsAlerts.length}
+          userId={userProfile.id}
+          activePerson={activePerson}
+          onResolved={() => {
+            setPendingSmsAlerts((prev) => prev.slice(1));
+          }}
+          onCloseAll={() => setPendingSmsAlerts([])}
         />
       )}
 
