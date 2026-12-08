@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
-import { Plus, Trash2, ChevronDown, ChevronRight, Edit2, Check, X, Dumbbell, TrendingUp, Timer, Calendar, Save } from 'lucide-react';
+import { Plus, Trash2, ChevronDown, ChevronRight, ChevronLeft, Edit2, Check, X, Dumbbell, TrendingUp, Timer, Calendar, Save, Target, Trophy, Sparkles } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { format, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns';
 import ConfirmDialog from './ConfirmDialog';
 
@@ -55,9 +56,21 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
   const [categories, setCategories, saveCategories, hasUnsavedCategories] = useSupabasePersistedState<WorkoutCategory[]>('workout_categories', DEFAULT_WORKOUT_CATEGORIES, DEFAULT_WORKOUT_CATEGORIES, accessToken);
 
   // Separate weight tracking
+  const WEIGHT_PAGE_SIZE = 10;
   const [weightEntries, setWeightEntries, saveWeights, hasUnsavedWeights] = useSupabasePersistedState<WeightEntry[]>('workout_weights', [], [], accessToken);
+  const [targetWeights, setTargetWeights, saveTargetWeights, hasUnsavedTargets] = useSupabasePersistedState<Record<Person, string>>(
+    'workout_target_weights',
+    { partner1: '', partner2: '', both: '' },
+    { partner1: '', partner2: '', both: '' },
+    accessToken
+  );
+  const [targetWeightInput, setTargetWeightInput] = useState('');
+  const [celebrationActive, setCelebrationActive] = useState(false);
+  const prevTargetStateRef = useRef<{ person: Person; target: string; achieved: boolean } | null>(null);
   const [newWeightDate, setNewWeightDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [newWeight, setNewWeight] = useState('');
+  const [weightHistoryExpanded, setWeightHistoryExpanded] = useState(false);
+  const [weightPage, setWeightPage] = useState(1);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingColumn, setEditingColumn] = useState<{ categoryId: string; columnId: string } | null>(null);
   const [columnEditValue, setColumnEditValue] = useState('');
@@ -72,15 +85,16 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
     weightId?: string;
   } | null>(null);
 
-  const hasUnsavedChanges = hasUnsavedCategories || hasUnsavedWeights;
+  const hasUnsavedChanges = hasUnsavedCategories || hasUnsavedWeights || hasUnsavedTargets;
 
   useEffect(() => {
-    onUnsavedChanges?.(hasUnsavedChanges, () => { saveCategories(); saveWeights(); });
+    onUnsavedChanges?.(hasUnsavedChanges, () => { saveCategories(); saveWeights(); saveTargetWeights(); });
   }, [hasUnsavedChanges]);
 
   const handleSave = () => {
     saveCategories();
     saveWeights();
+    saveTargetWeights();
     setShowSaved(true);
     setTimeout(() => setShowSaved(false), 2000);
   };
@@ -228,7 +242,29 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
   };
 
   // Weight entry functions
+  const commitTargetWeight = (rawValue: string) => {
+    const cleaned = rawValue.trim();
+    if (!cleaned) {
+      if (currentTargetWeight !== '') {
+        setTargetWeights({ ...targetWeights, [activePerson]: '' });
+      }
+      setTargetWeightInput('');
+      return;
+    }
+    const parsed = parseFloat(cleaned);
+    if (isNaN(parsed) || parsed <= 0) {
+      setTargetWeightInput(currentTargetWeight);
+      return;
+    }
+    const normalized = parsed.toFixed(1).replace(/\.0$/, '');
+    setTargetWeightInput(normalized);
+    if (normalized !== currentTargetWeight) {
+      setTargetWeights({ ...targetWeights, [activePerson]: normalized });
+    }
+  };
+
   const addWeightEntry = () => {
+    commitTargetWeight(targetWeightInput);
     if (!newWeight.trim() || !newWeightDate) return;
     const newEntry: WeightEntry = {
       id: Date.now().toString(),
@@ -241,6 +277,8 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
     ));
     setNewWeight('');
     setNewWeightDate(format(new Date(), 'yyyy-MM-dd'));
+    setWeightPage(1);
+    setWeightHistoryExpanded(true);
   };
 
   const deleteWeightEntry = (id: string) => {
@@ -280,10 +318,150 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
     }
   };
 
-  // Filter weight entries by active person
-  const filteredWeightEntries = weightEntries.filter((entry) =>
-    entry.person === activePerson
+  // Filter weight entries by active person (sorted newest first)
+  const filteredWeightEntries = useMemo(
+    () =>
+      weightEntries
+        .filter((entry) => entry.person === activePerson)
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    [weightEntries, activePerson]
   );
+
+  const totalWeightPages = Math.max(1, Math.ceil(filteredWeightEntries.length / WEIGHT_PAGE_SIZE));
+  const currentWeightPage = Math.min(weightPage, totalWeightPages);
+  const weightStartIndex = (currentWeightPage - 1) * WEIGHT_PAGE_SIZE;
+  const paginatedWeightEntries = filteredWeightEntries.slice(
+    weightStartIndex,
+    weightStartIndex + WEIGHT_PAGE_SIZE
+  );
+
+  const currentTargetWeight = targetWeights?.[activePerson] || '';
+
+  const targetProgress = useMemo(() => {
+    const targetVal = parseFloat(currentTargetWeight);
+    if (!currentTargetWeight || isNaN(targetVal) || targetVal <= 0) return null;
+
+    if (filteredWeightEntries.length === 0) {
+      return {
+        targetVal,
+        latestVal: 0,
+        startingVal: 0,
+        hasLatest: false,
+        achieved: false,
+        progressPct: 0,
+        remainingKg: 0,
+        extraKg: 0,
+        isLossGoal: true,
+      };
+    }
+
+    const latestVal = parseFloat(filteredWeightEntries[0].weight || '0');
+    const startingVal = parseFloat(filteredWeightEntries[filteredWeightEntries.length - 1].weight || '0');
+    if (isNaN(latestVal) || latestVal <= 0) return null;
+
+    const isLossGoal = targetVal < startingVal;
+    const isGainGoal = targetVal > startingVal;
+
+    let achieved = false;
+    let progressPct = 0;
+    let remainingKg = 0;
+    let extraKg = 0;
+
+    if (isLossGoal) {
+      achieved = latestVal <= targetVal;
+      const totalDelta = startingVal - targetVal;
+      const doneDelta = startingVal - latestVal;
+      progressPct = totalDelta > 0 ? Math.max(0, Math.min(100, (doneDelta / totalDelta) * 100)) : 100;
+      remainingKg = Math.max(0, latestVal - targetVal);
+      extraKg = achieved ? Math.max(0, targetVal - latestVal) : 0;
+    } else if (isGainGoal) {
+      achieved = latestVal >= targetVal;
+      const totalDelta = targetVal - startingVal;
+      const doneDelta = latestVal - startingVal;
+      progressPct = totalDelta > 0 ? Math.max(0, Math.min(100, (doneDelta / totalDelta) * 100)) : 100;
+      remainingKg = Math.max(0, targetVal - latestVal);
+      extraKg = achieved ? Math.max(0, latestVal - targetVal) : 0;
+    } else {
+      achieved = Math.abs(latestVal - targetVal) < 0.05;
+      progressPct = achieved ? 100 : 0;
+      remainingKg = Math.abs(latestVal - targetVal);
+    }
+
+    return {
+      targetVal,
+      latestVal,
+      startingVal,
+      hasLatest: true,
+      achieved,
+      progressPct: achieved ? 100 : progressPct,
+      remainingKg,
+      extraKg,
+      isLossGoal,
+    };
+  }, [currentTargetWeight, filteredWeightEntries]);
+
+  const fireTargetCelebration = () => {
+    setCelebrationActive(true);
+    setTimeout(() => setCelebrationActive(false), 3000);
+    try {
+      confetti({
+        particleCount: 80,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: ['#10b981', '#f59e0b', '#6366f1', '#ec4899', '#14b8a6'],
+      });
+      setTimeout(() => {
+        confetti({
+          particleCount: 45,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0.1, y: 0.65 },
+        });
+        confetti({
+          particleCount: 45,
+          angle: 120,
+          spread: 55,
+          origin: { x: 0.9, y: 0.65 },
+        });
+      }, 220);
+    } catch {
+      // Ignore confetti canvas errors in restricted environments
+    }
+  };
+
+  useEffect(() => {
+    const achievedNow = Boolean(targetProgress?.achieved);
+    const prev = prevTargetStateRef.current;
+
+    if (
+      prev &&
+      prev.person === activePerson &&
+      !prev.achieved &&
+      achievedNow
+    ) {
+      fireTargetCelebration();
+    }
+
+    prevTargetStateRef.current = {
+      person: activePerson,
+      target: currentTargetWeight,
+      achieved: achievedNow,
+    };
+  }, [activePerson, currentTargetWeight, targetProgress?.achieved]);
+
+  useEffect(() => {
+    setWeightPage(1);
+  }, [activePerson]);
+
+  useEffect(() => {
+    setTargetWeightInput(currentTargetWeight);
+  }, [activePerson, currentTargetWeight]);
+
+  useEffect(() => {
+    if (weightPage > totalWeightPages) {
+      setWeightPage(totalWeightPages);
+    }
+  }, [weightPage, totalWeightPages]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -388,12 +566,22 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
-          <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
-            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Latest Weight</p>
+          <div className="flex items-center justify-between gap-1 mb-1 sm:mb-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 font-medium">Latest Weight</p>
+            </div>
+            {targetProgress?.achieved && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                <Trophy className="w-2.5 h-2.5" />
+                <span>Goal</span>
+              </span>
+            )}
           </div>
           <p className="text-xl sm:text-3xl font-bold text-green-600 dark:text-green-400">{stats.latestWeight}</p>
-          <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">kg</p>
+          <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1">
+            kg{targetProgress ? ` · Target: ${targetProgress.targetVal} kg` : ''}
+          </p>
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
@@ -419,79 +607,225 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
         </div>
 
         <div className="p-4 sm:p-5">
-          {/* Quick Add Weight - Responsive Mobile Layout */}
-          <div className="mb-5 p-3.5 sm:p-4 bg-gray-50 dark:bg-gray-900/60 rounded-xl border border-gray-200 dark:border-gray-700">
-            <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 mb-2.5">Add Today's Weight</p>
-            <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-              <div className="grid grid-cols-2 gap-2 sm:contents">
-                <input
-                  type="date"
-                  value={newWeightDate}
-                  onChange={(e) => setNewWeightDate(e.target.value)}
-                  className="w-full sm:w-auto px-3.5 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-400 text-xs sm:text-sm shadow-2xs"
-                />
+          {/* Quick Add Weight with Target Weight Column - Responsive Mobile Layout */}
+          <div
+            className={`mb-5 p-3.5 sm:p-4 rounded-xl border transition-all ${
+              targetProgress?.achieved
+                ? `bg-gradient-to-r from-amber-50 via-emerald-50 to-teal-50 dark:from-amber-950/35 dark:via-emerald-950/35 dark:to-teal-950/35 border-amber-300 dark:border-amber-600/60 shadow-sm ${
+                    celebrationActive ? 'ring-2 ring-amber-400 dark:ring-amber-500 scale-[1.01]' : ''
+                  }`
+                : 'bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+              <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300">Add Today's Weight</p>
+              {targetProgress?.achieved && (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/90 text-amber-950 shadow-2xs">
+                    <Trophy className="w-3 h-3" />
+                    <span>Target Achieved!</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={fireTargetCelebration}
+                    className="px-2.5 py-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-lg transition-all flex items-center gap-1 text-[11px] font-bold shadow-xs cursor-pointer"
+                    title="Replay celebration"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Celebrate</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 sm:gap-3 items-stretch">
+              <input
+                type="date"
+                value={newWeightDate}
+                onChange={(e) => setNewWeightDate(e.target.value)}
+                aria-label="Weight date"
+                className="w-full sm:w-auto px-3 sm:px-3.5 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-400 text-xs sm:text-sm shadow-2xs"
+              />
+              <input
+                type="number"
+                step="0.1"
+                value={newWeight}
+                onChange={(e) => setNewWeight(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addWeightEntry()}
+                placeholder="Weight (kg)"
+                aria-label="Weight in kg"
+                className="w-full sm:flex-1 px-3 sm:px-3.5 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-400 text-xs sm:text-sm shadow-2xs font-semibold"
+              />
+              <div className="relative w-full sm:w-44">
+                {targetProgress?.achieved ? (
+                  <Trophy className="w-4 h-4 text-amber-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                ) : (
+                  <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                )}
                 <input
                   type="number"
                   step="0.1"
-                  value={newWeight}
-                  onChange={(e) => setNewWeight(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && addWeightEntry()}
-                  placeholder="Weight (kg)"
-                  className="w-full sm:flex-1 px-3.5 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-400 text-xs sm:text-sm shadow-2xs font-semibold"
+                  min="1"
+                  value={targetWeightInput}
+                  onChange={(e) => setTargetWeightInput(e.target.value)}
+                  onBlur={() => commitTargetWeight(targetWeightInput)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitTargetWeight(targetWeightInput);
+                      e.currentTarget.blur();
+                    }
+                    if (e.key === 'Escape') {
+                      setTargetWeightInput(currentTargetWeight);
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="Target (kg)"
+                  aria-label="Target weight in kg"
+                  title="Target weight (kg)"
+                  className={`w-full pl-9 pr-3 py-2.5 border rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none text-xs sm:text-sm shadow-2xs font-semibold ${
+                    targetProgress?.achieved
+                      ? 'border-amber-300 dark:border-amber-600 focus:ring-2 focus:ring-amber-400'
+                      : 'border-emerald-200 dark:border-emerald-800/70 focus:ring-2 focus:ring-emerald-400'
+                  }`}
                 />
               </div>
               <button
                 onClick={addWeightEntry}
                 disabled={!newWeight.trim()}
-                className="w-full sm:w-auto px-5 py-2.5 bg-green-600 dark:bg-green-700 text-white rounded-xl hover:bg-green-700 dark:hover:bg-green-600 transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+                className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-green-600 dark:bg-green-700 text-white rounded-xl hover:bg-green-700 dark:hover:bg-green-600 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-sm cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Weight</span>
               </button>
             </div>
+
+            {targetProgress && targetProgress.hasLatest && (
+              <div className="mt-3">
+                <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs mb-1.5">
+                  <span className={targetProgress.achieved ? 'font-semibold text-amber-800 dark:text-amber-300' : 'text-gray-600 dark:text-gray-400'}>
+                    {targetProgress.achieved
+                      ? targetProgress.extraKg >= 0.05
+                        ? `Congratulations! Reached ${targetProgress.latestVal} kg (${targetProgress.extraKg.toFixed(2)} kg past ${targetProgress.targetVal} kg goal)`
+                        : `Congratulations! Hit your ${targetProgress.targetVal} kg target weight!`
+                      : `${targetProgress.remainingKg.toFixed(2)} kg to go from ${targetProgress.latestVal} kg`}
+                  </span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {Math.round(targetProgress.progressPct)}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-gray-200/80 dark:bg-gray-700 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      targetProgress.achieved
+                        ? 'bg-gradient-to-r from-amber-400 via-emerald-500 to-teal-500'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                    }`}
+                    style={{ width: `${Math.max(4, Math.min(100, targetProgress.progressPct))}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Weight History */}
+          {/* Weight History (Collapsible & Paginated: 10 rows per page) */}
           {filteredWeightEntries.length > 0 && (
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 mb-2.5">Weight History</p>
-              <div className="overflow-x-auto touch-scroll border border-gray-100 dark:border-gray-700/80 rounded-xl">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-850">
-                      <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Date</th>
-                      <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Weight</th>
-                      <th className="px-3.5 py-2.5 w-12 text-right"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredWeightEntries.slice(0, 10).map((entry) => (
-                      <tr key={entry.id} className="border-b border-gray-100 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                        <td className="px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium">
-                          {format(parseISO(entry.date), 'MMM d, yyyy')}
-                        </td>
-                        <td className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100">
-                          {entry.weight} kg
-                        </td>
-                        <td className="px-3.5 py-2.5 text-right">
-                          <button
-                            onClick={() => setConfirmDelete({ type: 'weight', weightId: entry.id })}
-                            className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
-                            title="Delete entry"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filteredWeightEntries.length > 10 && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500 text-center py-2.5">
-                    Showing latest 10 entries (total: {filteredWeightEntries.length})
-                  </p>
-                )}
-              </div>
+            <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setWeightHistoryExpanded((prev) => !prev)}
+                aria-expanded={weightHistoryExpanded}
+                className="w-full flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 bg-gray-50 dark:bg-gray-900/70 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 transition-colors cursor-pointer text-left"
+              >
+                <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 min-w-0">
+                  {weightHistoryExpanded ? (
+                    <ChevronDown className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 dark:text-gray-400 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 dark:text-gray-400 shrink-0" />
+                  )}
+                  <span className="text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-200">
+                    Weight History
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium">
+                    ({filteredWeightEntries.length} {filteredWeightEntries.length === 1 ? 'entry' : 'entries'})
+                  </span>
+                  {!weightHistoryExpanded && filteredWeightEntries[0] && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 text-[11px] sm:text-xs font-semibold shrink-0">
+                      <span>Recent: {filteredWeightEntries[0].weight} kg</span>
+                      <span className="hidden sm:inline text-green-700/80 dark:text-green-400/80 font-normal">
+                        ({format(parseISO(filteredWeightEntries[0].date), 'MMM d, yyyy')})
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] sm:text-xs font-semibold text-green-700 dark:text-green-400 shrink-0">
+                  {weightHistoryExpanded ? 'Collapse' : 'Expand'}
+                </span>
+              </button>
+
+              {weightHistoryExpanded && (
+                <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+                  <div className="overflow-x-auto touch-scroll">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-850">
+                          <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Date</th>
+                          <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Weight</th>
+                          <th className="px-3.5 py-2.5 w-12 text-right"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedWeightEntries.map((entry) => (
+                          <tr key={entry.id} className="border-b border-gray-100 dark:border-gray-700/60 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                            <td className="px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium">
+                              {format(parseISO(entry.date), 'MMM d, yyyy')}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100">
+                              {entry.weight} kg
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right">
+                              <button
+                                onClick={() => setConfirmDelete({ type: 'weight', weightId: entry.id })}
+                                className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                title="Delete entry"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3.5 py-2.5 bg-gray-50/70 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium">
+                      Showing {weightStartIndex + 1}–{Math.min(weightStartIndex + WEIGHT_PAGE_SIZE, filteredWeightEntries.length)} of {filteredWeightEntries.length} (Page {currentWeightPage} of {totalWeightPages})
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setWeightPage((p) => Math.max(1, p - 1))}
+                        disabled={currentWeightPage <= 1}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Previous</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWeightPage((p) => Math.min(totalWeightPages, p + 1))}
+                        disabled={currentWeightPage >= totalWeightPages}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
