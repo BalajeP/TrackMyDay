@@ -240,9 +240,14 @@ function ColumnListManager({ label, color, options, onAdd, onDelete }: {
   );
 }
 
+function isSkippedMealValue(val?: string): boolean {
+  const normalized = (val || '').trim().toLowerCase();
+  return normalized === '##skip##' || normalized === 'skip' || normalized === 'skipped';
+}
+
 // ── Cell meal dropdown (portal) ───────────────────────────────────────────────
-function MealDropdown({ value, options, placeholder, onChange, onAddOption, onDeleteOption }: {
-  value: string; options: string[]; placeholder?: string;
+function MealDropdown({ value, options, placeholder, status, onChange, onAddOption, onDeleteOption }: {
+  value: string; options: string[]; placeholder?: string; status?: MealStatus;
   onChange: (v: string) => void; onAddOption: (v: string) => void; onDeleteOption?: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -251,6 +256,20 @@ function MealDropdown({ value, options, placeholder, onChange, onAddOption, onDe
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const pos = usePortalPosition(btnRef, panelRef, open);
+
+  const isSkipped = isSkippedMealValue(value) && (!status || status === 'planned');
+
+  const buttonToneClass = !value
+    ? 'bg-gray-50 dark:bg-gray-900 border-dashed border-gray-300 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-indigo-400'
+    : status === 'cooked'
+    ? 'bg-green-50/90 dark:bg-green-900/50 border-green-300 dark:border-green-700 text-green-950 dark:text-green-100 font-medium hover:border-green-500'
+    : status === 'changed'
+    ? 'bg-orange-50/90 dark:bg-orange-900/50 border-orange-300 dark:border-orange-700 text-orange-950 dark:text-orange-100 font-medium hover:border-orange-500'
+    : status === 'ate-out'
+    ? 'bg-red-50/90 dark:bg-red-900/50 border-red-300 dark:border-red-700 text-red-950 dark:text-red-100 font-medium hover:border-red-500'
+    : isSkipped
+    ? 'bg-yellow-50/90 dark:bg-yellow-900/50 border-yellow-300 dark:border-yellow-700 text-yellow-950 dark:text-yellow-100 font-medium hover:border-yellow-500'
+    : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:border-indigo-400';
 
   useEffect(() => {
     if (!open) {
@@ -282,11 +301,7 @@ function MealDropdown({ value, options, placeholder, onChange, onAddOption, onDe
         ref={btnRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`w-full flex items-center justify-between gap-1 px-2.5 py-2 text-xs rounded-lg border transition-colors text-left ${
-          value
-            ? 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:border-indigo-400'
-            : 'bg-gray-50 dark:bg-gray-900 border-dashed border-gray-300 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-indigo-400'
-        }`}
+        className={`w-full flex items-center justify-between gap-1 px-2.5 py-2 text-xs rounded-lg border transition-colors text-left ${buttonToneClass}`}
       >
         <span className="truncate">{value || placeholder || 'Select…'}</span>
         <ChevronDown className={`w-3 h-3 flex-shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -392,17 +407,88 @@ function MealDropdown({ value, options, placeholder, onChange, onAddOption, onDe
 }
 
 // ── Meal cell ─────────────────────────────────────────────────────────────────
+function getMealCellSurfaceClass(entry: MealEntry): string {
+  if (!entry.planned) return '';
+  if (entry.status === 'cooked') {
+    return 'bg-green-100/80 dark:bg-green-950/60';
+  }
+  if (entry.status === 'changed') {
+    return 'bg-orange-100/80 dark:bg-orange-950/60';
+  }
+  if (entry.status === 'ate-out') {
+    return 'bg-red-100/80 dark:bg-red-950/60';
+  }
+  if (isSkippedMealValue(entry.planned)) {
+    return 'bg-yellow-100/85 dark:bg-yellow-950/55';
+  }
+  return '';
+}
+
+function getMealPdfPreviewCellClass(entry: MealEntry): string {
+  if (!entry.planned) return '';
+  if (entry.status === 'cooked') return 'bg-green-100/85 text-green-950';
+  if (entry.status === 'changed') return 'bg-orange-100/85 text-orange-950';
+  if (entry.status === 'ate-out') return 'bg-red-100/85 text-red-950';
+  if (isSkippedMealValue(entry.planned)) return 'bg-yellow-100/90 text-yellow-950';
+  return '';
+}
+
+function getMealPdfCellColors(
+  entry: MealEntry
+): { fillColor: [number, number, number]; textColor: [number, number, number] } | null {
+  if (!entry.planned) return null;
+  if (entry.status === 'cooked') {
+    return { fillColor: [220, 252, 231], textColor: [20, 83, 45] };
+  }
+  if (entry.status === 'changed') {
+    return { fillColor: [255, 237, 213], textColor: [124, 45, 18] };
+  }
+  if (entry.status === 'ate-out') {
+    return { fillColor: [254, 226, 226], textColor: [127, 29, 29] };
+  }
+  if (isSkippedMealValue(entry.planned)) {
+    return { fillColor: [254, 249, 195], textColor: [113, 63, 18] };
+  }
+  return null;
+}
+
 function MealCell({ entry, options, onAddOption, onDeleteOption, onChange }: {
   entry: MealEntry; options: string[];
   onAddOption: (v: string) => void; onDeleteOption: (v: string) => void; onChange: (e: MealEntry) => void;
 }) {
-  const setStatus = (s: MealStatus) =>
+  const [touchMenuOpen, setTouchMenuOpen] = useState(false);
+  const cellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!touchMenuOpen) return;
+    const closeOnOutside = (e: Event) => {
+      if (cellRef.current && !cellRef.current.contains(e.target as Node)) {
+        setTouchMenuOpen(false);
+      }
+    };
+    document.addEventListener('touchstart', closeOnOutside);
+    document.addEventListener('mousedown', closeOnOutside);
+    return () => {
+      document.removeEventListener('touchstart', closeOnOutside);
+      document.removeEventListener('mousedown', closeOnOutside);
+    };
+  }, [touchMenuOpen]);
+
+  const setStatus = (s: MealStatus) => {
     onChange({ ...entry, status: s === entry.status ? 'planned' : s, actual: s === 'changed' ? entry.actual : undefined });
+    setTouchMenuOpen(false);
+  };
 
   return (
-    <div className="flex flex-col gap-1.5 p-2 min-w-[148px]">
+    <div
+      ref={cellRef}
+      onTouchStart={() => {
+        if (entry.planned) setTouchMenuOpen(true);
+      }}
+      className="flex flex-col gap-1.5 p-2 min-w-[148px]"
+    >
       <MealDropdown
-        value={entry.planned} options={options} placeholder="— none —"
+        value={entry.planned} options={options} placeholder="— none —" status={entry.status}
         onChange={(v) => onChange({ ...entry, planned: v, status: 'planned', actual: undefined })}
         onAddOption={onAddOption}
         onDeleteOption={onDeleteOption}
@@ -410,40 +496,36 @@ function MealCell({ entry, options, onAddOption, onDeleteOption, onChange }: {
 
       {entry.planned && (
         <>
-          <div className="flex items-center gap-1">
+          <div
+            className={`flex items-center gap-1 transition-all duration-150 ${
+              touchMenuOpen
+                ? 'opacity-100 max-h-10 mt-0.5 pointer-events-auto'
+                : 'opacity-0 max-h-0 overflow-hidden pointer-events-none group-hover/meal:opacity-100 group-hover/meal:max-h-10 group-hover/meal:mt-0.5 group-hover/meal:pointer-events-auto group-focus-within/meal:opacity-100 group-focus-within/meal:max-h-10 group-focus-within/meal:mt-0.5 group-focus-within/meal:pointer-events-auto'
+            }`}
+          >
             <button title="Cooked as planned" onClick={() => setStatus('cooked')}
-              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors ${
-                entry.status === 'cooked' ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-green-100 hover:text-green-700'
+              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors cursor-pointer ${
+                entry.status === 'cooked' ? 'bg-green-500 text-white shadow-2xs' : 'bg-white/90 dark:bg-gray-800 text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-green-100 hover:text-green-700 dark:hover:bg-green-900/60 dark:hover:text-green-300'
               }`}>
               <Check className="w-3.5 h-3.5" />
             </button>
             <button title="Had something different" onClick={() => setStatus('changed')}
-              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors ${
-                entry.status === 'changed' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-orange-100 hover:text-orange-700'
+              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors cursor-pointer ${
+                entry.status === 'changed' ? 'bg-orange-500 text-white shadow-2xs' : 'bg-white/90 dark:bg-gray-800 text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-orange-100 hover:text-orange-700 dark:hover:bg-orange-900/60 dark:hover:text-orange-300'
               }`}>
               <Pencil className="w-3.5 h-3.5" />
             </button>
             <button title="Ate out / ordered" onClick={() => setStatus('ate-out')}
-              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors ${
-                entry.status === 'ate-out' ? 'bg-purple-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-purple-100 hover:text-purple-700'
+              className={`flex-1 flex items-center justify-center py-1 rounded-lg text-xs transition-colors cursor-pointer ${
+                entry.status === 'ate-out' ? 'bg-red-500 text-white shadow-2xs' : 'bg-white/90 dark:bg-gray-800 text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/60 dark:hover:text-red-300'
               }`}>
               <UtensilsCrossed className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {entry.status !== 'planned' && (
-            <span className={`text-[10px] font-semibold text-center py-0.5 rounded-md ${
-              entry.status === 'cooked'  ? 'bg-green-50 text-green-700' :
-              entry.status === 'changed' ? 'bg-orange-50 text-orange-700' :
-                                           'bg-purple-50 text-purple-700'
-            }`}>
-              {entry.status === 'cooked' ? 'Cooked ✓' : entry.status === 'changed' ? 'Changed' : 'Ate Out'}
-            </span>
-          )}
-
           {entry.status === 'changed' && (
             <MealDropdown
-              value={entry.actual || ''} options={options} placeholder="What did you have?"
+              value={entry.actual || ''} options={options} placeholder="What did you have?" status="changed"
               onChange={(v) => onChange({ ...entry, actual: v })}
               onAddOption={onAddOption}
               onDeleteOption={onDeleteOption}
@@ -558,16 +640,16 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
       {
         label: 'CHANGED MEALS',
         value: String(weekStats.totalChanged),
-        fill: [255, 251, 235] as [number, number, number],
-        border: [253, 230, 138] as [number, number, number],
-        valColor: [180, 83, 9] as [number, number, number],
+        fill: [255, 247, 237] as [number, number, number],
+        border: [254, 215, 170] as [number, number, number],
+        valColor: [194, 65, 12] as [number, number, number],
       },
       {
         label: 'ATE OUT',
         value: String(weekStats.totalAteOut),
-        fill: [250, 245, 255] as [number, number, number],
-        border: [233, 213, 255] as [number, number, number],
-        valColor: [126, 34, 206] as [number, number, number],
+        fill: [254, 242, 242] as [number, number, number],
+        border: [254, 202, 202] as [number, number, number],
+        valColor: [185, 28, 28] as [number, number, number],
       },
     ];
 
@@ -584,6 +666,29 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
       doc.setFontSize(12);
       doc.setTextColor(...kpi.valColor);
       doc.text(kpi.value, x + kpiW / 2, startY + 11.5, { align: 'center' });
+    });
+
+    // Color legend strip inside exported PDF
+    const legendY = startY + kpiH + 4.5;
+    const pdfLegendItems: { label: string; fill: [number, number, number]; border: [number, number, number]; text: [number, number, number] }[] = [
+      { label: 'Cooked', fill: [220, 252, 231], border: [134, 239, 172], text: [20, 83, 45] },
+      { label: 'Changed', fill: [255, 237, 213], border: [253, 186, 116], text: [124, 45, 18] },
+      { label: 'Ate Out', fill: [254, 226, 226], border: [252, 165, 165], text: [127, 29, 29] },
+      { label: 'Skip', fill: [254, 249, 195], border: [253, 224, 71], text: [113, 63, 18] },
+    ];
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...mutedTextRgb);
+    doc.text('Box Color:', margin, legendY + 3.2);
+    let legendX = margin + 18;
+    pdfLegendItems.forEach((item) => {
+      doc.setFillColor(...item.fill);
+      doc.setDrawColor(...item.border);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(legendX, legendY, 3.6, 3.6, 0.8, 0.8, 'FD');
+      doc.setTextColor(...item.text);
+      doc.text(item.label, legendX + 5, legendY + 3.1);
+      legendX += 24;
     });
 
     const tableHead = [['Day', ...MEAL_COLUMNS.map((c) => c.label)]];
@@ -607,7 +712,7 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
     });
 
     autoTable(doc, {
-      startY: startY + kpiH + 6,
+      startY: legendY + 7,
       margin: { left: margin, right: margin },
       head: tableHead,
       body: tableBody,
@@ -628,6 +733,19 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
       },
       columnStyles: {
         0: { cellWidth: 32, fontStyle: 'bold', fillColor: [248, 250, 252] },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index > 0) {
+          const day = weekDays[data.row.index];
+          const col = MEAL_COLUMNS[data.column.index - 1];
+          if (!day || !col) return;
+          const entry = getEntry(format(day, 'yyyy-MM-dd'), col.key);
+          const colors = getMealPdfCellColors(entry);
+          if (colors) {
+            data.cell.styles.fillColor = colors.fillColor;
+            data.cell.styles.textColor = colors.textColor;
+          }
+        }
       },
     });
 
@@ -685,11 +803,37 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl px-4 py-2.5">
-        <span className="font-semibold text-gray-600 dark:text-gray-300 mr-1">Status:</span>
-        <span className="flex items-center gap-1.5"><span className="w-5 h-5 bg-green-500 rounded-md flex items-center justify-center"><Check className="w-3 h-3 text-white" /></span>Cooked</span>
-        <span className="flex items-center gap-1.5"><span className="w-5 h-5 bg-orange-500 rounded-md flex items-center justify-center"><Pencil className="w-3 h-3 text-white" /></span>Changed</span>
-        <span className="flex items-center gap-1.5"><span className="w-5 h-5 bg-purple-500 rounded-md flex items-center justify-center"><UtensilsCrossed className="w-3 h-3 text-white" /></span>Ate out</span>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-semibold text-gray-600 dark:text-gray-300 mr-1">Box Color:</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-5 h-5 bg-green-500 rounded-md flex items-center justify-center shadow-2xs">
+              <Check className="w-3 h-3 text-white" />
+            </span>
+            <span className="text-green-700 dark:text-green-400 font-medium">Cooked</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-5 h-5 bg-orange-500 rounded-md flex items-center justify-center shadow-2xs">
+              <Pencil className="w-3 h-3 text-white" />
+            </span>
+            <span className="text-orange-700 dark:text-orange-400 font-medium">Changed</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-5 h-5 bg-red-500 rounded-md flex items-center justify-center shadow-2xs">
+              <UtensilsCrossed className="w-3 h-3 text-white" />
+            </span>
+            <span className="text-red-700 dark:text-red-400 font-medium">Ate Out</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-5 h-5 bg-yellow-400 rounded-md flex items-center justify-center shadow-2xs text-[10px] font-bold text-yellow-950">
+              –
+            </span>
+            <span className="text-yellow-700 dark:text-yellow-400 font-medium">Skip</span>
+          </span>
+        </div>
+        <span className="text-[11px] text-gray-400 dark:text-gray-500">
+          Hover or tap a meal box to update status
+        </span>
       </div>
 
       {/* Table */}
@@ -739,17 +883,24 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                         </span>
                       )}
                     </td>
-                    {MEAL_COLUMNS.map((col) => (
-                      <td key={col.key} className="border-r border-b border-gray-100 dark:border-gray-700 align-top">
-                        <MealCell
-                          entry={getEntry(dateStr, col.key)}
-                          options={optionsByMeal[col.key]}
-                          onAddOption={(v) => addOption(col.key, v)}
-                          onDeleteOption={(v) => deleteOption(col.key, v)}
-                          onChange={(e) => setEntry(dateStr, col.key, e)}
-                        />
-                      </td>
-                    ))}
+                    {MEAL_COLUMNS.map((col) => {
+                      const cellEntry = getEntry(dateStr, col.key);
+                      const cellBgClass = getMealCellSurfaceClass(cellEntry);
+                      return (
+                        <td
+                          key={col.key}
+                          className={`group/meal border-r border-b border-gray-100 dark:border-gray-700 align-top transition-colors ${cellBgClass}`}
+                        >
+                          <MealCell
+                            entry={cellEntry}
+                            options={optionsByMeal[col.key]}
+                            onAddOption={(v) => addOption(col.key, v)}
+                            onDeleteOption={(v) => deleteOption(col.key, v)}
+                            onChange={(e) => setEntry(dateStr, col.key, e)}
+                          />
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}
@@ -856,14 +1007,31 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                 <span className="block text-xl sm:text-2xl font-bold text-green-700">{weekStats.totalCooked}</span>
                 <span className="text-[10px] sm:text-xs font-medium text-green-600 uppercase tracking-wider">Home Cooked</span>
               </div>
-              <div className="bg-amber-50 p-3 sm:p-4 rounded-xl border border-amber-200 text-center">
-                <span className="block text-xl sm:text-2xl font-bold text-amber-700">{weekStats.totalChanged}</span>
-                <span className="text-[10px] sm:text-xs font-medium text-amber-600 uppercase tracking-wider">Changed Meals</span>
+              <div className="bg-orange-50 p-3 sm:p-4 rounded-xl border border-orange-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-orange-700">{weekStats.totalChanged}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-orange-600 uppercase tracking-wider">Changed Meals</span>
               </div>
-              <div className="bg-purple-50 p-3 sm:p-4 rounded-xl border border-purple-200 text-center">
-                <span className="block text-xl sm:text-2xl font-bold text-purple-700">{weekStats.totalAteOut}</span>
-                <span className="text-[10px] sm:text-xs font-medium text-purple-600 uppercase tracking-wider">Ate Out</span>
+              <div className="bg-red-50 p-3 sm:p-4 rounded-xl border border-red-200 text-center">
+                <span className="block text-xl sm:text-2xl font-bold text-red-700">{weekStats.totalAteOut}</span>
+                <span className="text-[10px] sm:text-xs font-medium text-red-600 uppercase tracking-wider">Ate Out</span>
               </div>
+            </div>
+
+            {/* Preview Color Legend */}
+            <div className="flex flex-wrap items-center gap-3 text-xs bg-gray-50 border border-gray-200 rounded-xl px-4 py-2">
+              <span className="font-semibold text-gray-600">Box Color:</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-green-800">
+                <span className="w-3.5 h-3.5 rounded bg-green-200 border border-green-400 inline-block" /> Cooked
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-orange-800">
+                <span className="w-3.5 h-3.5 rounded bg-orange-200 border border-orange-400 inline-block" /> Changed
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-red-800">
+                <span className="w-3.5 h-3.5 rounded bg-red-200 border border-red-400 inline-block" /> Ate Out
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-yellow-800">
+                <span className="w-3.5 h-3.5 rounded bg-yellow-200 border border-yellow-400 inline-block" /> Skip
+              </span>
             </div>
 
             {/* Report Table */}
@@ -889,8 +1057,9 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                         {MEAL_COLUMNS.map((col) => {
                           const entry = getEntry(dateStr, col.key);
                           const hasContent = entry.planned || entry.actual;
+                          const previewCellClass = getMealPdfPreviewCellClass(entry);
                           return (
-                            <td key={col.key} className="p-2.5 border-r border-gray-200 last:border-r-0 align-top">
+                            <td key={col.key} className={`p-2.5 border-r border-gray-200 last:border-r-0 align-top ${previewCellClass}`}>
                               {hasContent ? (
                                 <div className="space-y-1">
                                   <div className="font-medium text-gray-900">{formatMealText(entry.planned) || '—'}</div>
@@ -900,12 +1069,12 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
                                     </span>
                                   )}
                                   {entry.status === 'changed' && (
-                                    <div className="text-[10px] bg-amber-50 text-amber-800 p-1 rounded border border-amber-200">
+                                    <div className="text-[10px] bg-orange-50 text-orange-800 p-1 rounded border border-orange-200">
                                       <span className="font-semibold">Actual:</span> {formatMealText(entry.actual) || 'Changed'}
                                     </div>
                                   )}
                                   {entry.status === 'ate-out' && (
-                                    <div className="text-[10px] bg-purple-50 text-purple-800 p-1 rounded border border-purple-200">
+                                    <div className="text-[10px] bg-red-50 text-red-800 p-1 rounded border border-red-200">
                                       <span className="font-semibold">Ate Out:</span> {formatMealText(entry.actual) || 'Restaurant'}
                                     </div>
                                   )}
