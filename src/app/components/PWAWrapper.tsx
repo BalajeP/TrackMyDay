@@ -1,4 +1,5 @@
 import { ReactNode, useEffect } from 'react';
+import { getSavedAccentColor } from '../utils/accentTheme';
 
 interface Props {
   children: ReactNode;
@@ -20,7 +21,7 @@ export default function PWAWrapper({ children }: Props) {
     if (!existingTheme) {
       const meta = document.createElement('meta');
       meta.name = 'theme-color';
-      meta.content = '#6366f1';
+      meta.content = getSavedAccentColor();
       document.head.appendChild(meta);
     }
 
