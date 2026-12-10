@@ -32,3 +32,16 @@ html, body {
   scroll-behavior: smooth;
 }
 
+@keyframes shrinkCountdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.animate-shrink-countdown {
+  animation: shrinkCountdown 4s linear forwards;
+}
+

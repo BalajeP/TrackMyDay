@@ -30,6 +30,7 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   Wallet,
+  Eye,
 } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
@@ -329,6 +330,43 @@ export default function Expenditure({
 
   // Show Add Entry Form state for Modal View
   const [showAddEntryModal, setShowAddEntryModal] = useState<boolean>(false);
+  const [detailViewOnlyMode, setDetailViewOnlyMode] = useState<boolean>(false);
+
+  // Inline Quick Action Menu on Category Card (auto-reverts after 4s)
+  const [quickActionCardId, setQuickActionCardId] = useState<string | null>(null);
+  const [quickActionNonce, setQuickActionNonce] = useState<number>(0);
+  const quickActionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Standalone Quick Add Entry Modal (opened by "Add Entry" action inside card)
+  const [quickAddOnlyExpenseId, setQuickAddOnlyExpenseId] = useState<string | null>(null);
+
+  const clearCardActionMenu = useCallback(() => {
+    if (quickActionTimerRef.current) {
+      clearTimeout(quickActionTimerRef.current);
+      quickActionTimerRef.current = null;
+    }
+    setQuickActionCardId(null);
+  }, []);
+
+  const openCardActionMenu = useCallback((expenseId: string) => {
+    if (quickActionTimerRef.current) {
+      clearTimeout(quickActionTimerRef.current);
+    }
+    setQuickActionCardId(expenseId);
+    setQuickActionNonce((n) => n + 1);
+    quickActionTimerRef.current = setTimeout(() => {
+      setQuickActionCardId((prev) => (prev === expenseId ? null : prev));
+      quickActionTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (quickActionTimerRef.current) {
+        clearTimeout(quickActionTimerRef.current);
+      }
+    };
+  }, []);
 
   // Inline line item form state per expense card
   const [itemForms, setItemForms] = useState<
@@ -1029,6 +1067,7 @@ export default function Expenditure({
     setNewDescription('');
     setShowAddModal(false);
     // Open detail view for newly created card
+    setDetailViewOnlyMode(false);
     setSelectedExpenseDetailId(created.id);
     setShowAddEntryModal(true);
   };
@@ -1042,7 +1081,7 @@ export default function Expenditure({
       customValues: {},
     };
 
-    if (!form.item.trim() && Object.keys(form.customValues || {}).length === 0) return;
+    if (!form.item.trim() && !form.amount.trim() && Object.keys(form.customValues || {}).length === 0) return;
 
     const newItem: ExpenseItem = {
       id: Date.now().toString(),
@@ -1080,6 +1119,7 @@ export default function Expenditure({
     }));
 
     setShowAddEntryModal(false);
+    setQuickAddOnlyExpenseId(null);
   };
 
   const executeDeleteLineItem = (expenseId: string, itemId: string) => {
@@ -1182,8 +1222,219 @@ export default function Expenditure({
     return activeItemsList.find((e) => e.id === selectedExpenseDetailId) || null;
   }, [activeItemsList, selectedExpenseDetailId]);
 
+  const quickAddOnlyExpense = useMemo(() => {
+    if (!quickAddOnlyExpenseId) return null;
+    return activeItemsList.find((e) => e.id === quickAddOnlyExpenseId) || null;
+  }, [activeItemsList, quickAddOnlyExpenseId]);
+
+  const isViewOnlyDetail = detailViewOnlyMode || Boolean(isReadOnly);
+
+  const openCategoryDetails = (expenseId: string, withAddEntryForm: boolean) => {
+    clearCardActionMenu();
+    setQuickAddOnlyExpenseId(null);
+    setDetailViewOnlyMode(!withAddEntryForm || Boolean(isReadOnly));
+    setSelectedExpenseDetailId(expenseId);
+    setShowAddEntryModal(withAddEntryForm && !isReadOnly);
+    setShowAddColumnModal(false);
+    setConfirmCardDeleteInModal(false);
+    setConfirmColumnDeleteInModal(null);
+    setConfirmItemDeleteInModal(null);
+  };
+
+  const renderAddEntryFormFields = (
+    targetExpense: Expense,
+    onClose: () => void,
+    stackVertically = false
+  ) => (
+    <div
+      className={
+        stackVertically
+          ? 'space-y-3'
+          : 'space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-end sm:gap-2'
+      }
+    >
+      <div className={stackVertically ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 gap-2 sm:contents'}>
+        <div className="relative">
+          <label className={stackVertically ? 'block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1' : 'sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5'}>
+            Date
+          </label>
+          <input
+            type="date"
+            value={itemForms[targetExpense.id]?.date || format(new Date(), 'yyyy-MM-dd')}
+            onChange={(e) =>
+              setItemForms((prev) => ({
+                ...prev,
+                [targetExpense.id]: {
+                  ...(prev[targetExpense.id] || {
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    item: '',
+                    amount: '',
+                    customValues: {},
+                  }),
+                  date: e.target.value,
+                },
+              }))
+            }
+            className={`w-full ${stackVertically ? 'px-3 py-2' : 'sm:w-36 px-2.5 py-2 sm:py-1.5'} text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs`}
+          />
+        </div>
+
+        <div className="relative">
+          <label className={stackVertically ? 'block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1' : 'sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5'}>
+            Amount (₹)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="Amount (₹)..."
+            autoFocus={stackVertically}
+            value={itemForms[targetExpense.id]?.amount || ''}
+            onChange={(e) =>
+              setItemForms((prev) => ({
+                ...prev,
+                [targetExpense.id]: {
+                  ...(prev[targetExpense.id] || {
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    item: '',
+                    amount: '',
+                    customValues: {},
+                  }),
+                  amount: e.target.value,
+                },
+              }))
+            }
+            onKeyDown={(e) => e.key === 'Enter' && handleAddLineItem(targetExpense.id)}
+            className={`w-full ${stackVertically ? 'px-3 py-2' : 'sm:w-28 px-2.5 py-2 sm:py-1.5'} text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 text-right font-bold shadow-2xs`}
+          />
+        </div>
+      </div>
+
+      <div className={stackVertically ? 'w-full' : 'w-full sm:flex-1 sm:min-w-[140px]'}>
+        <label className={stackVertically ? 'block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1' : 'sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5'}>
+          Description
+        </label>
+        <input
+          type="text"
+          placeholder="Detail description..."
+          value={itemForms[targetExpense.id]?.item || ''}
+          onChange={(e) =>
+            setItemForms((prev) => ({
+              ...prev,
+              [targetExpense.id]: {
+                ...(prev[targetExpense.id] || {
+                  date: format(new Date(), 'yyyy-MM-dd'),
+                  item: '',
+                  amount: '',
+                  customValues: {},
+                }),
+                item: e.target.value,
+              },
+            }))
+          }
+          onKeyDown={(e) => e.key === 'Enter' && handleAddLineItem(targetExpense.id)}
+          className={`w-full px-3 ${stackVertically ? 'py-2' : 'py-2 sm:py-1.5'} text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs`}
+        />
+      </div>
+
+      {(targetExpense.customColumns || []).map((col) => {
+        const isSpenderCol =
+          col.toLowerCase().includes('spender') ||
+          col.toLowerCase().includes('paid') ||
+          col.toLowerCase().includes('payer');
+        return (
+          <div
+            key={col}
+            className={stackVertically ? 'w-full relative' : 'w-full sm:w-auto relative flex flex-col sm:flex-row sm:items-center'}
+          >
+            <label className={stackVertically ? 'block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1' : 'sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5'}>
+              {col}
+            </label>
+            <div className="relative w-full sm:w-auto">
+              <input
+                type="text"
+                placeholder={col}
+                value={itemForms[targetExpense.id]?.customValues?.[col] || ''}
+                onChange={(e) =>
+                  setItemForms((prev) => ({
+                    ...prev,
+                    [targetExpense.id]: {
+                      ...(prev[targetExpense.id] || {
+                        date: format(new Date(), 'yyyy-MM-dd'),
+                        item: '',
+                        amount: '',
+                        customValues: {},
+                      }),
+                      customValues: {
+                        ...(prev[targetExpense.id]?.customValues || {}),
+                        [col]: e.target.value,
+                      },
+                    },
+                  }))
+                }
+                className={`w-full px-3 ${stackVertically ? 'py-2' : 'py-2 sm:py-1.5'} text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs ${
+                  isSpenderCol ? (stackVertically ? 'pr-8' : 'sm:w-36 pr-7') : stackVertically ? '' : 'sm:w-28'
+                }`}
+              />
+              {isSpenderCol && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setDailySpenderPicker({
+                      target: 'add_form',
+                      column: col,
+                      anchorRect: rect,
+                    });
+                    setDailySpenderSearch('');
+                  }}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                  title="Select spender from columns / members"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      <div className={`flex items-center gap-2 ${stackVertically ? 'pt-2 justify-end' : 'pt-1 sm:pt-0 w-full sm:w-auto'}`}>
+        {stackVertically && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => handleAddLineItem(targetExpense.id)}
+          className={`${
+            stackVertically ? 'px-4 py-2' : 'flex-1 sm:flex-none px-4 py-2 sm:py-1.5'
+          } bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5`}
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Save Entry</span>
+        </button>
+        {!stackVertically && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="hidden sm:inline-flex p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const closeDetailModal = () => {
     setSelectedExpenseDetailId(null);
+    setQuickAddOnlyExpenseId(null);
+    setDetailViewOnlyMode(false);
     setShowAddColumnModal(false);
     setShowAddEntryModal(false);
     setShowTimePlannerModal(false);
@@ -2135,6 +2386,7 @@ export default function Expenditure({
                 const isDragging =
                   draggedExpenseId === expense.id || touchDraggingExpenseId === expense.id;
                 const isEditingThisCard = editingExpense?.id === expense.id;
+                const isQuickActionOpen = quickActionCardId === expense.id && !isEditingThisCard;
 
                 return (
                   <div
@@ -2160,16 +2412,20 @@ export default function Expenditure({
                       setCanDragExpenseId(null);
                     }}
                     onClick={() => {
-                      if (!isEditingThisCard) {
-                        setSelectedExpenseDetailId(expense.id);
-                        setConfirmCardDeleteInModal(false);
-                        setConfirmColumnDeleteInModal(null);
-                        setConfirmItemDeleteInModal(null);
+                      if (isEditingThisCard) return;
+                      if (isReadOnly) {
+                        openCategoryDetails(expense.id, false);
+                        return;
                       }
+                      openCardActionMenu(expense.id);
                     }}
-                    className={`min-h-[146px] sm:min-h-[176px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-lg hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col items-center justify-between text-center relative group ${
+                    className={`min-h-[146px] sm:min-h-[176px] bg-white dark:bg-gray-800 border rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-lg transition-all flex flex-col items-center justify-between text-center relative group ${
                       isDragging ? 'opacity-40 border-dashed border-indigo-400' : ''
-                    } ${isEditingThisCard ? 'ring-2 ring-indigo-500 border-indigo-500 z-20' : 'cursor-pointer'}`}
+                    } ${
+                      isEditingThisCard || isQuickActionOpen
+                        ? 'ring-2 ring-indigo-500 border-indigo-500 z-20'
+                        : 'border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-500 cursor-pointer'
+                    }`}
                   >
                     {/* Top Action Bar: Drag Grip (Left) & Edit / Delete Buttons (Right) */}
                     <div className="w-full flex items-center justify-between z-10 min-h-[24px]">
@@ -2310,6 +2566,109 @@ export default function Expenditure({
                           </button>
                         </div>
                       </div>
+                    ) : isQuickActionOpen ? (
+                      <div
+                        className="w-full flex-1 flex flex-col justify-between gap-1.5 pt-0.5 pb-0.5 z-20 animate-in fade-in duration-150"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {/* Compact Category Header inside Action Menu */}
+                        <div className="flex items-center justify-between gap-1.5 px-0.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-sm sm:text-base flex-shrink-0">{expense.icon || '🍔'}</span>
+                            <span className="text-[11px] sm:text-xs font-bold text-gray-800 dark:text-gray-100 truncate">
+                              {expense.description}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={clearCardActionMenu}
+                            className="p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded cursor-pointer flex-shrink-0"
+                            title="Close options"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Upward Triangle (△) Circle Action Icons with Tooltips */}
+                        <div className="flex-1 flex flex-col items-center justify-center gap-2 py-1">
+                          {/* Top Apex: Add Entry (+) */}
+                          <div className="relative group/action">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearCardActionMenu();
+                                setQuickAddOnlyExpenseId(expense.id);
+                              }}
+                              title="Add Entry"
+                              aria-label="Add Entry"
+                              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-sm hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                                isCreditMode
+                                  ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:border-emerald-300 dark:hover:border-emerald-700'
+                                  : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-300 dark:hover:border-indigo-700'
+                              }`}
+                            >
+                              <Plus className="w-5 h-5 stroke-[2.5]" />
+                            </button>
+                            <span className="pointer-events-none opacity-0 group-hover/action:opacity-100 group-focus-within/action:opacity-100 transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-[10px] font-semibold shadow-md z-30">
+                              Add Entry
+                            </span>
+                          </div>
+
+                          {/* Bottom Row: View Details (Eye) and Add + View Details (+Eye) */}
+                          <div className="flex items-center justify-center gap-5 sm:gap-6">
+                            <div className="relative group/action">
+                              <button
+                                type="button"
+                                onClick={() => openCategoryDetails(expense.id, false)}
+                                title="View Details"
+                                aria-label="View Details"
+                                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-sm hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                                  isCreditMode
+                                    ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:border-emerald-300 dark:hover:border-emerald-700'
+                                    : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-300 dark:hover:border-indigo-700'
+                                }`}
+                              >
+                                <Eye className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+                              </button>
+                              <span className="pointer-events-none opacity-0 group-hover/action:opacity-100 group-focus-within/action:opacity-100 transition-opacity absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-[10px] font-semibold shadow-md z-30">
+                                View Details
+                              </span>
+                            </div>
+
+                            <div className="relative group/action">
+                              <button
+                                type="button"
+                                onClick={() => openCategoryDetails(expense.id, true)}
+                                title="Add + View Details"
+                                aria-label="Add + View Details"
+                                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 shadow-sm hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
+                                  isCreditMode
+                                    ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:border-emerald-300 dark:hover:border-emerald-700'
+                                    : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-300 dark:hover:border-indigo-700'
+                                }`}
+                              >
+                                <span className="inline-flex items-center justify-center">
+                                  <Plus className="w-3.5 h-3.5 stroke-[2.75] -mr-0.5" />
+                                  <Eye className="w-4 h-4" />
+                                </span>
+                              </button>
+                              <span className="pointer-events-none opacity-0 group-hover/action:opacity-100 group-focus-within/action:opacity-100 transition-opacity absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-gray-900 dark:bg-gray-700 text-white text-[10px] font-semibold shadow-md z-30">
+                                Add + View Details
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 4s Auto-Revert Countdown Bar */}
+                        <div className="w-full h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                          <div
+                            key={quickActionNonce}
+                            className={`h-full rounded-full animate-shrink-countdown ${
+                              isCreditMode ? 'bg-emerald-500' : 'bg-indigo-500'
+                            }`}
+                          />
+                        </div>
+                      </div>
                     ) : (
                       <>
                         {/* Icon */}
@@ -2343,7 +2702,7 @@ export default function Expenditure({
                         </div>
 
                         <span className="text-[10px] text-indigo-500 dark:text-indigo-400 font-semibold group-hover:underline opacity-80 mb-1">
-                          Click for details →
+                          Click for options →
                         </span>
                       </>
                     )}
@@ -2529,8 +2888,10 @@ export default function Expenditure({
 
                   <button
                     type="button"
-                    onClick={() => setShowAddEntryModal((v) => !v)}
-                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-xs transition-colors cursor-pointer"
+                    disabled={isViewOnlyDetail}
+                    onClick={() => !isViewOnlyDetail && setShowAddEntryModal((v) => !v)}
+                    title={isViewOnlyDetail ? 'Disabled in View Only mode' : 'Add Entry'}
+                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:hover:bg-indigo-600 text-white font-bold text-xs rounded-lg shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Entry</span>
@@ -2538,8 +2899,10 @@ export default function Expenditure({
 
                   <button
                     type="button"
-                    onClick={() => setShowAddColumnModal((v) => !v)}
-                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                    disabled={isViewOnlyDetail}
+                    onClick={() => !isViewOnlyDetail && setShowAddColumnModal((v) => !v)}
+                    title={isViewOnlyDetail ? 'Disabled in View Only mode' : 'Add Column'}
+                    className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Add Column</span>
@@ -2685,168 +3048,7 @@ export default function Expenditure({
                   </button>
                 </div>
 
-                <div className="space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-end sm:gap-2">
-                  {/* Date and Amount in 2-column grid on mobile */}
-                  <div className="grid grid-cols-2 gap-2 sm:contents">
-                    <div className="relative">
-                      <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Date</label>
-                      <input
-                        type="date"
-                        value={
-                          itemForms[activeDetailExpense.id]?.date || format(new Date(), 'yyyy-MM-dd')
-                        }
-                        onChange={(e) =>
-                          setItemForms((prev) => ({
-                            ...prev,
-                            [activeDetailExpense.id]: {
-                              ...(prev[activeDetailExpense.id] || {
-                                date: format(new Date(), 'yyyy-MM-dd'),
-                                item: '',
-                                amount: '',
-                                customValues: {},
-                              }),
-                              date: e.target.value,
-                            },
-                          }))
-                        }
-                        className="w-full sm:w-36 px-2.5 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs"
-                      />
-                    </div>
-
-                    <div className="relative">
-                      <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Amount (₹)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="Amount (₹)..."
-                        value={itemForms[activeDetailExpense.id]?.amount || ''}
-                        onChange={(e) =>
-                          setItemForms((prev) => ({
-                            ...prev,
-                            [activeDetailExpense.id]: {
-                              ...(prev[activeDetailExpense.id] || {
-                                date: format(new Date(), 'yyyy-MM-dd'),
-                                item: '',
-                                amount: '',
-                                customValues: {},
-                              }),
-                              amount: e.target.value,
-                            },
-                          }))
-                        }
-                        onKeyDown={(e) =>
-                          e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
-                        }
-                        className="w-full sm:w-28 px-2.5 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 text-right font-bold shadow-2xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Detail Description */}
-                  <div className="w-full sm:flex-1 sm:min-w-[140px]">
-                    <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">Description</label>
-                    <input
-                      type="text"
-                      placeholder="Detail description..."
-                      value={itemForms[activeDetailExpense.id]?.item || ''}
-                      onChange={(e) =>
-                        setItemForms((prev) => ({
-                          ...prev,
-                          [activeDetailExpense.id]: {
-                            ...(prev[activeDetailExpense.id] || {
-                              date: format(new Date(), 'yyyy-MM-dd'),
-                              item: '',
-                              amount: '',
-                              customValues: {},
-                            }),
-                            item: e.target.value,
-                          },
-                        }))
-                      }
-                      onKeyDown={(e) =>
-                        e.key === 'Enter' && handleAddLineItem(activeDetailExpense.id)
-                      }
-                      className="w-full px-3 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Custom Column Inputs in Form with Spender Selector */}
-                  {(activeDetailExpense.customColumns || []).map((col) => {
-                    const isSpenderCol =
-                      col.toLowerCase().includes('spender') ||
-                      col.toLowerCase().includes('paid') ||
-                      col.toLowerCase().includes('payer');
-                    return (
-                      <div key={col} className="w-full sm:w-auto relative flex flex-col sm:flex-row sm:items-center">
-                        <label className="sm:hidden block text-[10px] font-bold text-gray-600 dark:text-gray-300 mb-0.5">{col}</label>
-                        <div className="relative w-full sm:w-auto">
-                          <input
-                            type="text"
-                            placeholder={col}
-                            value={itemForms[activeDetailExpense.id]?.customValues?.[col] || ''}
-                            onChange={(e) =>
-                              setItemForms((prev) => ({
-                                ...prev,
-                                [activeDetailExpense.id]: {
-                                  ...(prev[activeDetailExpense.id] || {
-                                    date: format(new Date(), 'yyyy-MM-dd'),
-                                    item: '',
-                                    amount: '',
-                                    customValues: {},
-                                  }),
-                                  customValues: {
-                                    ...(prev[activeDetailExpense.id]?.customValues || {}),
-                                    [col]: e.target.value,
-                                  },
-                                },
-                              }))
-                            }
-                            className={`w-full px-3 py-2 sm:py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shadow-2xs ${
-                              isSpenderCol ? 'sm:w-36 pr-7' : 'sm:w-28'
-                            }`}
-                          />
-                          {isSpenderCol && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setDailySpenderPicker({
-                                  target: 'add_form',
-                                  column: col,
-                                  anchorRect: rect,
-                                });
-                                setDailySpenderSearch('');
-                              }}
-                              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
-                              title="Select spender from columns / members"
-                            >
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Actions Row */}
-                  <div className="flex items-center gap-2 pt-1 sm:pt-0 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => handleAddLineItem(activeDetailExpense.id)}
-                      className="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Save Entry</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddEntryModal(false)}
-                      className="hidden sm:inline-flex p-1.5 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                {renderAddEntryFormFields(activeDetailExpense, () => setShowAddEntryModal(false), false)}
               </div>
             )}
 
@@ -3001,7 +3203,7 @@ export default function Expenditure({
                                 colSpan={4 + (activeDetailExpense.customColumns || []).length}
                                 className="py-8 text-center text-gray-400 dark:text-gray-500 italic"
                               >
-                                No entries found {showAllModalHistory ? 'in history' : 'for this period'}. Click "+ Add Entry" above to create an entry!
+                                No entries found {showAllModalHistory ? 'in history' : 'for this period'}.{isViewOnlyDetail ? '' : ' Click "+ Add Entry" above to create an entry!'}
                               </td>
                             </tr>
                           );
@@ -3249,9 +3451,61 @@ export default function Expenditure({
                     : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >
-                <Check className="w-4 h-4" />
-                <span>Done</span>
+                {isViewOnlyDetail ? (
+                  <>
+                    <X className="w-4 h-4" />
+                    <span>Close</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Done</span>
+                  </>
+                )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Standalone Quick Add Entry Modal (without opening full details table) */}
+      {quickAddOnlyExpense && (
+        <div
+          onClick={() => setQuickAddOnlyExpenseId(null)}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 cursor-pointer"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="cursor-default bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="px-4 py-3.5 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-gray-900 dark:to-gray-850 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-lg bg-white dark:bg-gray-800 border border-indigo-100 dark:border-gray-700 flex items-center justify-center text-base shadow-2xs flex-shrink-0">
+                  {quickAddOnlyExpense.icon || '🍔'}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Quick Add Entry
+                  </p>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                    {quickAddOnlyExpense.description}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickAddOnlyExpenseId(null)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-white/70 dark:hover:bg-gray-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4">
+              {renderAddEntryFormFields(
+                quickAddOnlyExpense,
+                () => setQuickAddOnlyExpenseId(null),
+                true
+              )}
             </div>
           </div>
         </div>
@@ -3259,9 +3513,10 @@ export default function Expenditure({
 
       {/* Daily Expense Spender Picker Dropdown Popover */}
       {(() => {
-        if (!dailySpenderPicker || !activeDetailExpense) return null;
+        const spenderPickerExpense = activeDetailExpense || quickAddOnlyExpense;
+        if (!dailySpenderPicker || !spenderPickerExpense) return null;
 
-        const candidates = getDailySpenderCandidates(activeDetailExpense);
+        const candidates = getDailySpenderCandidates(spenderPickerExpense);
         const searchLower = dailySpenderSearch.trim().toLowerCase();
         const filtered = searchLower
           ? candidates.filter((c) => c.toLowerCase().includes(searchLower))
@@ -3293,7 +3548,7 @@ export default function Expenditure({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && dailySpenderSearch.trim()) {
                       handleSelectDailySpender(
-                        activeDetailExpense.id,
+                        spenderPickerExpense.id,
                         dailySpenderPicker.target,
                         dailySpenderPicker.column,
                         dailySpenderSearch.trim()
@@ -3320,7 +3575,7 @@ export default function Expenditure({
                   type="button"
                   onClick={() =>
                     handleSelectDailySpender(
-                      activeDetailExpense.id,
+                      spenderPickerExpense.id,
                       dailySpenderPicker.target,
                       dailySpenderPicker.column,
                       dailySpenderSearch.trim()
@@ -3345,7 +3600,7 @@ export default function Expenditure({
                     type="button"
                     onClick={() =>
                       handleSelectDailySpender(
-                        activeDetailExpense.id,
+                        spenderPickerExpense.id,
                         dailySpenderPicker.target,
                         dailySpenderPicker.column,
                         candidate
@@ -3363,7 +3618,7 @@ export default function Expenditure({
                   type="button"
                   onClick={() =>
                     handleSelectDailySpender(
-                      activeDetailExpense.id,
+                      spenderPickerExpense.id,
                       dailySpenderPicker.target,
                       dailySpenderPicker.column,
                       ''
