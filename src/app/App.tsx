@@ -42,6 +42,9 @@ import {
   Home as HomeIcon,
   Palette,
   RotateCcw,
+  WifiOff,
+  Wifi,
+  RefreshCw,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import Home, { HomePageCardInfo } from './components/Home';
@@ -69,6 +72,7 @@ import {
   getSavedAccentColor,
   normalizeHex,
 } from './utils/accentTheme';
+import { useNetworkStatus, triggerManualSyncRetry } from './utils/networkStatus';
 import { supabase } from '../lib/supabaseClient';
 import { APP_VERSION, APP_RELEASE_NAME } from './version';
 
@@ -1880,6 +1884,9 @@ export default function App() {
     return (localStorage.getItem('tmd_theme') as ThemeMode) || 'light';
   });
 
+  // Live Network Connectivity & Sync Status
+  const { online, syncError, isDisconnected, justRestored } = useNetworkStatus();
+
   // Base / Accent Color State (default #4f46e5 Indigo Violet)
   const [accentColor, setAccentColor] = useState<string>(() => {
     const initial = getSavedAccentColor();
@@ -2552,6 +2559,50 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
+        {/* Internet Connectivity Lost / Sync Error Banner */}
+        {isDisconnected && (
+          <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-800 rounded-2xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-xs text-red-800 dark:text-red-200 shadow-sm animate-in fade-in duration-150">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-red-100 dark:bg-red-900 flex items-center justify-center text-red-600 dark:text-red-300 flex-shrink-0">
+                <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-bold text-xs sm:text-sm block">
+                  {!online ? 'No Internet Connection' : 'Connectivity Issue Detected'}
+                </span>
+                <span className="text-[11px] sm:text-xs text-red-700 dark:text-red-300 block">
+                  {!online
+                    ? 'Turn on Wi-Fi or mobile data. Changes cannot sync to the cloud while offline.'
+                    : 'Unable to reach server to save your latest changes. Check your internet connection.'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={triggerManualSyncRetry}
+              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold rounded-xl shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Retry Sync</span>
+            </button>
+          </div>
+        )}
+
+        {/* Connection Restored Confirmation Banner */}
+        {!isDisconnected && justRestored && (
+          <div className="mb-4 sm:mb-6 p-3 sm:p-3.5 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200 shadow-sm animate-in fade-in duration-150">
+            <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300 flex-shrink-0">
+              <Wifi className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="font-bold text-xs sm:text-sm block">Back Online</span>
+              <span className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-300 block">
+                Internet connection restored. Syncing pending changes to the cloud.
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Read Only Banner */}
         {isReadOnly && (
           <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-2xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-xs text-amber-800 dark:text-amber-300 shadow-sm">

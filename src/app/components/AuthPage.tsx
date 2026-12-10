@@ -12,8 +12,10 @@ import {
   Smartphone,
   Check,
   ShieldCheck,
+  WifiOff,
 } from 'lucide-react';
 import { usePWA } from '../hooks/usePWA';
+import { useNetworkStatus, isDeviceOnline, OFFLINE_ERROR_MESSAGE } from '../utils/networkStatus';
 import OtpPasswordResetFlow from './OtpPasswordResetFlow';
 
 interface Props {
@@ -48,6 +50,7 @@ export default function AuthPage({
   clearError,
 }: Props) {
   const { isInstallable, promptInstall } = usePWA();
+  const { online } = useNetworkStatus();
   const [mode, setMode] = useState<AuthMode>('login');
   const [forgotStep, setForgotStep] = useState<'email' | 'otp' | 'password'>('email');
 
@@ -80,6 +83,11 @@ export default function AuthPage({
     setLocalError(null);
     setSuccessMessage(null);
     clearError();
+
+    if (!isDeviceOnline()) {
+      setLocalError(OFFLINE_ERROR_MESSAGE);
+      return;
+    }
 
     if (mode === 'signup') {
       if (!name.trim()) {
@@ -124,6 +132,15 @@ export default function AuthPage({
 
         {/* Card */}
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
+          {!online && (
+            <div className="px-4 py-3 bg-red-50 dark:bg-red-950/70 border-b border-red-200 dark:border-red-800 flex items-start gap-2.5">
+              <WifiOff className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-red-800 dark:text-red-200 leading-relaxed">
+                <span className="font-bold block">No Internet Connection</span>
+                <span>Please turn on Wi-Fi or mobile data to sign in, create an account, or reset your password.</span>
+              </div>
+            </div>
+          )}
           {/* Tab switcher */}
           {mode !== 'forgot_password' ? (
             <div className="flex border-b border-gray-100 dark:border-gray-700">

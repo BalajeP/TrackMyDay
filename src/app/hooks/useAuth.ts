@@ -3,6 +3,11 @@ import { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabaseClient';
 import { subAdminService, AppUserProfile, AppUserRecord } from '../services/subAdminService';
 import { mainAuthService } from '../services/mainAuthService';
+import {
+  OFFLINE_ERROR_MESSAGE,
+  isDeviceOnline,
+  isLikelyNetworkError,
+} from '../utils/networkStatus';
 
 export type { AppUserProfile, AppUserRecord };
 
@@ -251,6 +256,10 @@ export function useAuth() {
   // Login handler: accepts email or username + password
   const login = async (identifier: string, password: string): Promise<boolean> => {
     setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return false;
+    }
     const cleanIdentifier = identifier.trim().toLowerCase();
 
     try {
@@ -280,10 +289,11 @@ export function useAuth() {
         return true;
       }
 
-      setError(mainRes.error || 'Invalid username/email or password.');
+      const authErr = mainRes.error || 'Invalid username/email or password.';
+      setError(isLikelyNetworkError(authErr) ? OFFLINE_ERROR_MESSAGE : authErr);
       return false;
     } catch (err) {
-      setError(`Login failed: ${err}`);
+      setError(isLikelyNetworkError(err) ? OFFLINE_ERROR_MESSAGE : `Login failed: ${err}`);
       return false;
     }
   };
@@ -291,18 +301,28 @@ export function useAuth() {
   // Main Account Creation (Sign Up via Supabase Auth)
   const signup = async (email: string, password: string, name: string): Promise<boolean> => {
     setError(null);
-    const res = await mainAuthService.signUp(email, password, name);
-    if (!res.success) {
-      setError(res.error || 'Signup failed.');
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
       return false;
     }
+    try {
+      const res = await mainAuthService.signUp(email, password, name);
+      if (!res.success) {
+        const signupErr = res.error || 'Signup failed.';
+        setError(isLikelyNetworkError(signupErr) ? OFFLINE_ERROR_MESSAGE : signupErr);
+        return false;
+      }
 
-    if (res.profile && res.session) {
-      localStorage.removeItem('tmd_sub_user_session');
-      setSession(res.session);
-      setUserProfile(res.profile);
+      if (res.profile && res.session) {
+        localStorage.removeItem('tmd_sub_user_session');
+        setSession(res.session);
+        setUserProfile(res.profile);
+      }
+      return true;
+    } catch (err) {
+      setError(isLikelyNetworkError(err) ? OFFLINE_ERROR_MESSAGE : `Signup failed: ${err}`);
+      return false;
     }
-    return true;
   };
 
   const logout = async () => {
@@ -317,6 +337,10 @@ export function useAuth() {
     email: string
   ): Promise<{ success: boolean; expiresInSeconds?: number; message?: string; error?: string }> => {
     setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return { success: false, error: OFFLINE_ERROR_MESSAGE };
+    }
     try {
       const response = await fetch('/api/forgot-password', {
         method: 'POST',
@@ -335,7 +359,9 @@ export function useAuth() {
         message: result.message,
       };
     } catch (err) {
-      const msg = `Failed to send recovery code: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = isLikelyNetworkError(err)
+        ? OFFLINE_ERROR_MESSAGE
+        : `Failed to send recovery code: ${err instanceof Error ? err.message : String(err)}`;
       setError(msg);
       return { success: false, error: msg };
     }
@@ -346,6 +372,10 @@ export function useAuth() {
     code: string
   ): Promise<{ valid: boolean; resetToken?: string; error?: string }> => {
     setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return { valid: false, error: OFFLINE_ERROR_MESSAGE };
+    }
     try {
       const response = await fetch('/api/forgot-password', {
         method: 'POST',
@@ -360,7 +390,9 @@ export function useAuth() {
       }
       return { valid: true, resetToken: result.resetToken };
     } catch (err) {
-      const msg = `Failed to verify recovery code: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = isLikelyNetworkError(err)
+        ? OFFLINE_ERROR_MESSAGE
+        : `Failed to verify recovery code: ${err instanceof Error ? err.message : String(err)}`;
       setError(msg);
       return { valid: false, error: msg };
     }
@@ -373,6 +405,10 @@ export function useAuth() {
     confirmPassword: string
   ): Promise<boolean> => {
     setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return false;
+    }
     try {
       const response = await fetch('/api/forgot-password', {
         method: 'POST',
@@ -392,7 +428,11 @@ export function useAuth() {
       }
       return true;
     } catch (err) {
-      setError(`Failed to reset password: ${err instanceof Error ? err.message : String(err)}`);
+      setError(
+        isLikelyNetworkError(err)
+          ? OFFLINE_ERROR_MESSAGE
+          : `Failed to reset password: ${err instanceof Error ? err.message : String(err)}`
+      );
       return false;
     }
   };

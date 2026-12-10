@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import {
+  isDeviceOnline,
+  isLikelyNetworkError,
+  notifySyncNetworkLost,
+  notifySyncNetworkOk,
+  NETWORK_RETRY_SYNC_EVENT,
+} from '../utils/networkStatus';
 
 export function useSupabasePersistedState<T>(
   key: string,
@@ -89,6 +96,9 @@ export function useSupabasePersistedState<T>(
       .then(async ({ data, error }) => {
         if (error) {
           console.error(`[${key}] Error loading from Supabase:`, error);
+          if (isLikelyNetworkError(error)) {
+            notifySyncNetworkLost();
+          }
         }
 
         if (data && data.data_value) {
@@ -156,6 +166,11 @@ export function useSupabasePersistedState<T>(
         return;
       }
 
+      if (!isDeviceOnline()) {
+        notifySyncNetworkLost();
+        return;
+      }
+
       // Upsert to Supabase database
       const { error } = await supabase
         .from('user_data')
@@ -170,18 +185,25 @@ export function useSupabasePersistedState<T>(
 
       if (error) {
         console.error(`✗ [${key}] Error saving to Supabase:`, error);
+        if (isLikelyNetworkError(error)) {
+          notifySyncNetworkLost();
+        }
         throw error;
       }
 
       lastSavedRef.current = serialized;
       hasUnsavedRef.current = false;
       setHasUnsavedChanges(false);
+      notifySyncNetworkOk();
       console.log(`✓ [${key}] AUTO-SAVED to Supabase database`);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('tmd:data-saved', { detail: { key } }));
       }
     } catch (err) {
       console.error(`✗ [${key}] Error saving:`, err);
+      if (isLikelyNetworkError(err)) {
+        notifySyncNetworkLost();
+      }
     }
   }, [accessToken, userId, key]);
 
@@ -207,7 +229,22 @@ export function useSupabasePersistedState<T>(
     };
   }, [value, isLoaded, accessToken, userId, save]);
 
-  // 5. Flush pending unsaved changes when component unmounts
+  // 5. Auto-retry dirty saves when network returns or user triggers retry
+  useEffect(() => {
+    const handleReconnectSave = () => {
+      if (hasUnsavedRef.current && isLoadedRef.current && isDeviceOnline()) {
+        saveRef.current();
+      }
+    };
+    window.addEventListener('online', handleReconnectSave);
+    window.addEventListener(NETWORK_RETRY_SYNC_EVENT, handleReconnectSave);
+    return () => {
+      window.removeEventListener('online', handleReconnectSave);
+      window.removeEventListener(NETWORK_RETRY_SYNC_EVENT, handleReconnectSave);
+    };
+  }, []);
+
+  // 6. Flush pending unsaved changes when component unmounts
   useEffect(() => {
     return () => {
       if (hasUnsavedRef.current && isLoadedRef.current) {
