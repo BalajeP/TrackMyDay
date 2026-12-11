@@ -1813,24 +1813,38 @@ function FloatingSemiCircleMenu({
   };
 
   const { x: cx, y: cy } = anchorOrigin;
+  // Staggered dual-arc semi-circle: odd spokes (1st, 3rd, 5th...) use the longer outer radius
+  // and even spokes (2nd, 4th, 6th...) use the shorter inner radius so adjacent icons never collide,
+  // even as more components are added. Also keep bottom icons clear of the left viewport edge.
   const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const ringGap = vw < 420 ? 50 : 56;
+  const maxOuterSafeR = Math.max(
+    185,
+    Math.min(vw - cx - 34, vh - cy - 64, vw < 420 ? 228 : 260)
+  );
+  const startAngle = -20;
+  const minCosForLeftMargin = Math.max(-0.35, Math.min(0.1, (32 - cx) / maxOuterSafeR));
+  const maxAllowedEndAngle = (Math.acos(minCosForLeftMargin) * 180) / Math.PI;
+  const endAngle = Math.max(startAngle + 45, Math.min(96, Math.floor(maxAllowedEndAngle)));
 
-  // Fan out semi-circle from -18deg (upper right) down to +102deg (bottom-left/down)
-  // and adaptively extend radius R so adjacent circular icons never overlap.
-  const startAngle = -18;
-  const endAngle = 102;
-  const stepRad =
-    tabs.length > 1
-      ? ((endAngle - startAngle) * Math.PI) / 180 / (tabs.length - 1)
-      : 0;
-  const desiredSpacing = vw < 420 ? 54 : 62;
-  const minNonOverlapR =
-    stepRad > 0 ? desiredSpacing / (2 * Math.sin(stepRad / 2)) : 145;
-  const maxSafeR = Math.max(135, Math.min(vw - cx - 32, vh - cy - 42));
-  const R = Math.max(
-    145,
-    Math.min(Math.round(minNonOverlapR), maxSafeR, vw < 420 ? 230 : 255)
+  const sameRingStepRad =
+    tabs.length > 2
+      ? (2 * ((endAngle - startAngle) * Math.PI)) / 180 / (tabs.length - 1)
+      : Math.PI / 3;
+  const sameRingDesiredSpacing = vw < 420 ? 52 : 60;
+  const minInnerR =
+    sameRingStepRad > 0
+      ? sameRingDesiredSpacing / (2 * Math.sin(sameRingStepRad / 2))
+      : 150;
+
+  const innerR = Math.min(
+    maxOuterSafeR - ringGap,
+    Math.max(vw < 420 ? 152 : 168, Math.round(minInnerR))
+  );
+  const outerR = Math.min(
+    maxOuterSafeR,
+    Math.max(innerR + ringGap, vw < 420 ? 208 : 230)
   );
 
   const items = tabs.map((tab, idx) => {
@@ -1839,8 +1853,10 @@ function FloatingSemiCircleMenu({
         ? startAngle + (idx * (endAngle - startAngle)) / (tabs.length - 1)
         : 0;
     const rad = (angleDeg * Math.PI) / 180;
-    const rawX = cx + R * Math.cos(rad);
-    const rawY = cy + R * Math.sin(rad);
+    // 1-based odd items (idx 0, 2, 4...) sit on the longer outer arc; even items (idx 1, 3, 5...) on the shorter inner arc
+    const spokeLength = idx % 2 === 0 ? outerR : innerR;
+    const rawX = cx + spokeLength * Math.cos(rad);
+    const rawY = cy + spokeLength * Math.sin(rad);
     const x = Math.min(vw - 28, Math.max(28, rawX));
     const y = Math.min(vh - 28, Math.max(28, rawY));
     return { tab, x, y, angleDeg };

@@ -137,13 +137,13 @@ export function AppUpdatePanel({
           </div>
 
           {/* Primary Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
             {hasUpdate && (
               <button
                 type="button"
                 onClick={onApplyUpdate}
                 disabled={isUpdating}
-                className="px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-70"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-70"
               >
                 {isUpdating ? (
                   <>
@@ -163,7 +163,7 @@ export function AppUpdatePanel({
               type="button"
               onClick={() => onCheckForUpdates(false)}
               disabled={isChecking || isUpdating}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+              className={`w-full sm:w-auto justify-center px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                 hasUpdate
                   ? 'bg-white/15 hover:bg-white/25 text-white border border-white/25'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
@@ -267,10 +267,10 @@ export function AppUpdatePanel({
                       return (
                         <div
                           key={cIdx}
-                          className="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/70 flex items-start gap-2.5"
+                          className="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/70 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-2.5"
                         >
                           <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 mt-0.5 ${badge.className}`}
+                            className={`inline-flex self-start items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 sm:mt-0.5 ${badge.className}`}
                           >
                             <BadgeIcon className="w-3 h-3" />
                             <span>{badge.label}</span>
@@ -304,7 +304,7 @@ interface AppUpdateModalProps extends AppUpdateStateProps {
 export default function AppUpdateModal({ onClose, ...updateState }: AppUpdateModalProps) {
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-gray-800 rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gray-200 dark:border-gray-700 w-full max-w-2xl h-screen sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gray-200 dark:border-gray-700 w-full max-w-2xl h-dvh sm:h-auto sm:max-h-[88dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between shrink-0 bg-white dark:bg-gray-800">
           <div className="flex items-center gap-3 min-w-0">
