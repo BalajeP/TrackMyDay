@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
-import { Plus, Trash2, ChevronDown, ChevronRight, ChevronLeft, Edit2, Check, X, Dumbbell, TrendingUp, Timer, Calendar, Save, Target, Trophy, Sparkles } from 'lucide-react';
+import { useTouchDragReorder } from '../hooks/useTouchDragReorder';
+import { Plus, Trash2, ChevronDown, ChevronRight, ChevronLeft, Edit2, Check, X, Dumbbell, TrendingUp, Timer, Calendar, Save, Target, Trophy, Sparkles, GripVertical } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { format, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns';
 import ConfirmDialog from './ConfirmDialog';
@@ -56,7 +57,7 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
   const [categories, setCategories, saveCategories, hasUnsavedCategories] = useSupabasePersistedState<WorkoutCategory[]>('workout_categories', DEFAULT_WORKOUT_CATEGORIES, DEFAULT_WORKOUT_CATEGORIES, accessToken);
 
   // Separate weight tracking
-  const WEIGHT_PAGE_SIZE = 10;
+  const WEIGHT_PAGE_SIZE = 15;
   const [weightEntries, setWeightEntries, saveWeights, hasUnsavedWeights] = useSupabasePersistedState<WeightEntry[]>('workout_weights', [], [], accessToken);
   const [targetWeights, setTargetWeights, saveTargetWeights, hasUnsavedTargets] = useSupabasePersistedState<Record<Person, string>>(
     'workout_target_weights',
@@ -72,6 +73,10 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
   const [weightHistoryExpanded, setWeightHistoryExpanded] = useState(false);
   const [weightPage, setWeightPage] = useState(1);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [categoryEditValue, setCategoryEditValue] = useState('');
+  const [draggedCategoryId, setDraggedCategoryId] = useState<string | null>(null);
+  const [canDragId, setCanDragId] = useState<string | null>(null);
   const [editingColumn, setEditingColumn] = useState<{ categoryId: string; columnId: string } | null>(null);
   const [columnEditValue, setColumnEditValue] = useState('');
   const [showSaved, setShowSaved] = useState(false);
@@ -241,6 +246,41 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
     setColumnEditValue('');
   };
 
+  const startEditingCategory = (categoryId: string, currentName: string) => {
+    setEditingCategoryId(categoryId);
+    setCategoryEditValue(currentName);
+  };
+
+  const saveCategoryName = () => {
+    const trimmed = categoryEditValue.trim();
+    if (!editingCategoryId || !trimmed) return;
+    setCategories(
+      categories.map((c) => (c.id === editingCategoryId ? { ...c, name: trimmed } : c))
+    );
+    setEditingCategoryId(null);
+    setCategoryEditValue('');
+  };
+
+  const cancelEditingCategory = () => {
+    setEditingCategoryId(null);
+    setCategoryEditValue('');
+  };
+
+  const reorderCategories = useCallback((sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    setCategories((prev) => {
+      const draggedIdx = prev.findIndex((c) => c.id === sourceId);
+      const targetIdx = prev.findIndex((c) => c.id === targetId);
+      if (draggedIdx === -1 || targetIdx === -1) return prev;
+      const updated = [...prev];
+      const [removed] = updated.splice(draggedIdx, 1);
+      updated.splice(targetIdx, 0, removed);
+      return updated;
+    });
+  }, [setCategories]);
+
+  const { touchDraggingId, startTouchDrag } = useTouchDragReorder(reorderCategories);
+
   // Weight entry functions
   const commitTargetWeight = (rawValue: string) => {
     const cleaned = rawValue.trim();
@@ -334,6 +374,36 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
     weightStartIndex,
     weightStartIndex + WEIGHT_PAGE_SIZE
   );
+
+  const weightHighlights = useMemo(() => {
+    const recentId = filteredWeightEntries[0]?.id ?? null;
+    const valid = filteredWeightEntries
+      .map((entry) => ({ entry, val: parseFloat(entry.weight) }))
+      .filter((item) => !isNaN(item.val) && item.val > 0);
+
+    if (valid.length === 0) {
+      return {
+        recentId,
+        lowestVal: null as number | null,
+        highestVal: null as number | null,
+        hasRange: false,
+      };
+    }
+
+    let lowestVal = valid[0].val;
+    let highestVal = valid[0].val;
+    for (const item of valid) {
+      if (item.val < lowestVal) lowestVal = item.val;
+      if (item.val > highestVal) highestVal = item.val;
+    }
+
+    return {
+      recentId,
+      lowestVal,
+      highestVal,
+      hasRange: valid.length >= 2 && highestVal - lowestVal >= 0.001,
+    };
+  }, [filteredWeightEntries]);
 
   const currentTargetWeight = targetWeights?.[activePerson] || '';
 
@@ -764,63 +834,119 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
               </button>
 
               {weightHistoryExpanded && (
-                <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-                  <div className="overflow-x-auto touch-scroll">
-                    <table className="w-full">
-                      <thead>
-                        <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-850">
-                          <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Date</th>
-                          <th className="px-3.5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">Weight</th>
-                          <th className="px-3.5 py-2.5 w-12 text-right"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paginatedWeightEntries.map((entry) => (
-                          <tr key={entry.id} className="border-b border-gray-100 dark:border-gray-700/60 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                            <td className="px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium">
+                <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90">
+                  {weightHighlights.hasRange && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 bg-gray-50/70 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-700/70 text-[10px] sm:text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
+                        <span className="w-2 h-2 rounded-full bg-sky-500" />
+                        <span>Recent</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        <span>Lowest: {weightHighlights.lowestVal} kg</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        <span>Highest: {weightHighlights.highestVal} kg</span>
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 p-2.5">
+                    {paginatedWeightEntries.map((entry) => {
+                      const val = parseFloat(entry.weight);
+                      const isRecent = entry.id === weightHighlights.recentId;
+                      const isLowest =
+                        weightHighlights.hasRange &&
+                        !isNaN(val) &&
+                        val === weightHighlights.lowestVal;
+                      const isHighest =
+                        weightHighlights.hasRange &&
+                        !isNaN(val) &&
+                        val === weightHighlights.highestVal;
+
+                      const rowStyleClass = isLowest
+                        ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700/80'
+                        : isHighest
+                        ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700/80'
+                        : isRecent
+                        ? 'bg-sky-50/90 dark:bg-sky-950/35 border-sky-300 dark:border-sky-700/80'
+                        : 'bg-gray-50/80 dark:bg-gray-900/50 border-gray-100 dark:border-gray-700/70 hover:border-gray-200 dark:hover:border-gray-600';
+
+                      const weightTextClass = isLowest
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : isHighest
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : isRecent
+                        ? 'text-sky-700 dark:text-sky-300'
+                        : 'text-gray-900 dark:text-gray-100';
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border transition-colors ${rowStyleClass}`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs text-gray-700 dark:text-gray-200 font-medium truncate">
                               {format(parseISO(entry.date), 'MMM d, yyyy')}
-                            </td>
-                            <td className="px-3.5 py-2.5 text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100">
+                            </span>
+                            {isRecent && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 dark:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-700/70 shrink-0">
+                                Recent
+                              </span>
+                            )}
+                            {isLowest && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-700/70 shrink-0">
+                                Lowest
+                              </span>
+                            )}
+                            {isHighest && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 dark:bg-rose-900/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-700/70 shrink-0">
+                                Highest
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`text-xs font-bold ${weightTextClass}`}>
                               {entry.weight} kg
-                            </td>
-                            <td className="px-3.5 py-2.5 text-right">
-                              <button
-                                onClick={() => setConfirmDelete({ type: 'weight', weightId: entry.id })}
-                                className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
-                                title="Delete entry"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete({ type: 'weight', weightId: entry.id })}
+                              className="p-1 text-red-500/80 dark:text-red-400/80 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors cursor-pointer"
+                              title="Delete entry"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
-                  {/* Pagination Footer */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3.5 py-2.5 bg-gray-50/70 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium">
-                      Showing {weightStartIndex + 1}–{Math.min(weightStartIndex + WEIGHT_PAGE_SIZE, filteredWeightEntries.length)} of {filteredWeightEntries.length} (Page {currentWeightPage} of {totalWeightPages})
+                  {/* Compact Pagination Footer */}
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50/70 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                      {weightStartIndex + 1}–{Math.min(weightStartIndex + WEIGHT_PAGE_SIZE, filteredWeightEntries.length)} of {filteredWeightEntries.length} (Page {currentWeightPage}/{totalWeightPages})
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setWeightPage((p) => Math.max(1, p - 1))}
                         disabled={currentWeightPage <= 1}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
                       >
-                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <ChevronLeft className="w-3 h-3" />
                         <span>Previous</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setWeightPage((p) => Math.min(totalWeightPages, p + 1))}
                         disabled={currentWeightPage >= totalWeightPages}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer"
                       >
                         <span>Next</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
+                        <ChevronRight className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
@@ -862,25 +988,133 @@ export default function WorkoutSchedule({ activePerson, accessToken, onUnsavedCh
       {/* Workout categories list */}
       <div className="space-y-4">
         {filteredCategories.map((category) => (
-          <div key={category.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <div
+            key={category.id}
+            data-reorder-id={category.id}
+            draggable={canDragId === category.id}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              setDraggedCategoryId(category.id);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+            }}
+            onDrop={() => {
+              if (draggedCategoryId && draggedCategoryId !== category.id) {
+                reorderCategories(draggedCategoryId, category.id);
+              }
+              setDraggedCategoryId(null);
+              setCanDragId(null);
+            }}
+            onDragEnd={() => {
+              setDraggedCategoryId(null);
+              setCanDragId(null);
+            }}
+            className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-200 ${
+              draggedCategoryId === category.id || touchDraggingId === category.id
+                ? 'opacity-40 border-dashed border-indigo-400'
+                : ''
+            }`}
+          >
             {/* Category header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-gray-50 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-700 gap-2.5">
-              <button
-                onClick={() => toggleExpanded(category.id)}
-                className="flex items-center gap-2 text-gray-900 dark:text-gray-100 font-semibold hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-left"
-              >
-                {category.expanded ? (
-                  <ChevronDown className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0" />
-                ) : (
-                  <ChevronRight className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0" />
-                )}
+            <div
+              onClick={() => toggleExpanded(category.id)}
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 sm:py-4 bg-gray-50 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-700 gap-2.5 sm:gap-3 group/header cursor-pointer select-none"
+            >
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <div
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    setCanDragId(category.id);
+                  }}
+                  onMouseUp={(e) => {
+                    e.stopPropagation();
+                    setCanDragId(null);
+                  }}
+                  onTouchStart={(e) => startTouchDrag(category.id, e)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab active:cursor-grabbing flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 touch-none"
+                  title="Drag to reorder"
+                >
+                  <GripVertical className="w-4 h-4" />
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleExpanded(category.id);
+                  }}
+                  className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-gray-500 dark:text-gray-400 transition-colors flex-shrink-0 cursor-pointer"
+                >
+                  {category.expanded ? (
+                    <ChevronDown className="w-5 h-5" />
+                  ) : (
+                    <ChevronRight className="w-5 h-5" />
+                  )}
+                </button>
                 <Dumbbell className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span className="text-sm sm:text-base font-bold">{category.name}</span>
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-normal ml-1">
-                  ({category.entries.length} {category.entries.length === 1 ? 'entry' : 'entries'})
-                </span>
-              </button>
-              <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 self-end sm:self-auto">
+
+                {editingCategoryId === category.id ? (
+                  <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={categoryEditValue}
+                      onChange={(e) => setCategoryEditValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveCategoryName();
+                        if (e.key === 'Escape') cancelEditingCategory();
+                      }}
+                      placeholder="Workout title"
+                      className="px-2.5 py-1 border border-indigo-400 rounded-lg text-xs sm:text-sm font-semibold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white dark:bg-gray-900 w-full max-w-[220px]"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={saveCategoryName}
+                      className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded-lg cursor-pointer shrink-0"
+                      title="Save title"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEditingCategory}
+                      className="p-1 text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg cursor-pointer shrink-0"
+                      title="Cancel"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 min-w-0 group/title flex-wrap sm:flex-nowrap">
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startEditingCategory(category.id, category.name);
+                      }}
+                      className="text-gray-900 dark:text-gray-100 font-bold text-sm sm:text-base hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer truncate"
+                      title="Click to edit title"
+                    >
+                      {category.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startEditingCategory(category.id, category.name);
+                      }}
+                      className="opacity-100 sm:opacity-0 sm:group-hover/title:opacity-100 p-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-opacity cursor-pointer flex-shrink-0"
+                      title="Edit Workout Title"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-normal ml-0.5 sm:ml-1 flex-shrink-0">
+                      ({category.entries.length} {category.entries.length === 1 ? 'entry' : 'entries'})
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div onClick={(e) => e.stopPropagation()} className="flex items-center flex-wrap gap-1.5 sm:gap-2 self-end sm:self-auto shrink-0">
                 {category.expanded && (
                   <>
                     <button
