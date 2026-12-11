@@ -1,4 +1,10 @@
 import { supabase } from '../../lib/supabaseClient';
+import {
+  VanishMode,
+  ChatContentPayload,
+  computeMessageExpiryIso,
+  isMessageExpired,
+} from '../utils/chatMediaAndExpiry';
 
 export type ConversationStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
 
@@ -24,6 +30,7 @@ export interface ChatConversation {
   participant_b: string;
   initiated_by: string;
   status: ConversationStatus;
+  vanish_mode?: VanishMode;
   blocked_by: string | null;
   last_message_text: string;
   last_message_at: string;
@@ -36,10 +43,13 @@ export interface ChatMessage {
   sender_id: string;
   sender_name: string;
   body: string;
+  vanish_mode?: VanishMode;
+  expires_at?: string | null;
   read_at: string | null;
   created_at: string;
   /** Client-computed after browser decryption */
   decryptedBody?: string;
+  parsedContent?: ChatContentPayload;
   isEncrypted?: boolean;
   isLocked?: boolean;
 }
@@ -50,12 +60,39 @@ export interface EnrichedConversation {
   unreadCount: number;
 }
 
-export const CHAT_UPGRADE_007_SQL = `-- Run in Supabase SQL Editor to enable Request/Accept consent + E2EE public keys
+export const CHAT_UPGRADE_007_SQL = `-- Run in Supabase SQL Editor (007 + 008: Request/Accept, E2EE Keys, Vanish Timers & Month-End Cleanup)
 ALTER TABLE tmd_chat_profiles ADD COLUMN IF NOT EXISTS e2ee_public_key TEXT;
 ALTER TABLE tmd_chat_profiles ADD COLUMN IF NOT EXISTS e2ee_key_backup TEXT;
 ALTER TABLE tmd_chat_conversations ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'accepted';
 ALTER TABLE tmd_chat_conversations ALTER COLUMN status SET DEFAULT 'pending';
-CREATE INDEX IF NOT EXISTS idx_tmd_chat_conv_status ON tmd_chat_conversations(status);`;
+ALTER TABLE tmd_chat_conversations ADD COLUMN IF NOT EXISTS vanish_mode TEXT NOT NULL DEFAULT 'month_end';
+ALTER TABLE tmd_chat_messages ADD COLUMN IF NOT EXISTS vanish_mode TEXT NOT NULL DEFAULT 'month_end';
+ALTER TABLE tmd_chat_messages ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE DEFAULT (date_trunc('month', NOW()) + INTERVAL '1 month' - INTERVAL '1 millisecond');
+UPDATE tmd_chat_messages SET expires_at = (date_trunc('month', created_at) + INTERVAL '1 month' - INTERVAL '1 millisecond') WHERE expires_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_tmd_chat_conv_status ON tmd_chat_conversations(status);
+CREATE INDEX IF NOT EXISTS idx_tmd_chat_msg_expires_at ON tmd_chat_messages(expires_at);
+
+CREATE OR REPLACE FUNCTION public.purge_expired_chat_messages()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_deleted_count INTEGER := 0;
+BEGIN
+  DELETE FROM public.tmd_chat_messages
+  WHERE expires_at <= NOW()
+     OR date_trunc('month', created_at) < date_trunc('month', NOW());
+  GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+  UPDATE public.tmd_chat_conversations c
+  SET last_message_text = ''
+  WHERE c.last_message_text <> ''
+    AND NOT EXISTS (SELECT 1 FROM public.tmd_chat_messages m WHERE m.conversation_id = c.id);
+  RETURN v_deleted_count;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.purge_expired_chat_messages() TO anon, authenticated;`;
 
 export const CHAT_SETUP_SQL = `-- Run this in your Supabase SQL Editor (006 + 007 Cross-Account E2EE Chat)
 CREATE TABLE IF NOT EXISTS tmd_chat_profiles (
@@ -517,7 +554,46 @@ export const chatService = {
     }
   },
 
-  async fetchMessages(conversationId: string): Promise<{ messages: ChatMessage[]; error?: string }> {
+  async purgeExpiredMessages(): Promise<void> {
+    try {
+      const { error } = await supabase.rpc('purge_expired_chat_messages');
+      if (error) {
+        // Fallback client-triggered DB cleanup if RPC hasn't been installed yet
+        const now = new Date();
+        const startOfMonthIso = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        const nowIso = now.toISOString();
+        await supabase.from('tmd_chat_messages').delete().lt('created_at', startOfMonthIso);
+        await supabase.from('tmd_chat_messages').delete().lte('expires_at', nowIso);
+      }
+    } catch {
+      // Non-fatal
+    }
+  },
+
+  async updateConversationVanishMode(
+    conversationId: string,
+    vanishMode: VanishMode
+  ): Promise<{ needsUpgrade?: boolean; error?: string }> {
+    try {
+      const { error } = await supabase
+        .from('tmd_chat_conversations')
+        .update({ vanish_mode: vanishMode })
+        .eq('id', conversationId);
+      if (error) {
+        return {
+          needsUpgrade: String(error.message || '').toLowerCase().includes('vanish_mode'),
+          error: error.message,
+        };
+      }
+      return {};
+    } catch (err: any) {
+      return { error: err?.message || 'Failed to update vanish timer' };
+    }
+  },
+
+  async fetchMessages(
+    conversationId: string
+  ): Promise<{ messages: ChatMessage[]; needsUpgrade?: boolean; error?: string }> {
     try {
       const { data, error } = await supabase
         .from('tmd_chat_messages')
@@ -527,7 +603,12 @@ export const chatService = {
         .limit(200);
 
       if (error) return { messages: [], error: error.message };
-      return { messages: (data || []) as ChatMessage[] };
+      const allRows = (data || []) as ChatMessage[];
+      const missingExpiryCol = allRows.some((r) => typeof r.expires_at === 'undefined');
+
+      // Filter out any expired or prior-month messages immediately in UI
+      const activeRows = allRows.filter((r) => !isMessageExpired(r.expires_at, r.created_at));
+      return { messages: activeRows, needsUpgrade: missingExpiryCol };
     } catch (err: any) {
       return { messages: [], error: err?.message || 'Failed to load messages' };
     }
@@ -539,13 +620,17 @@ export const chatService = {
     senderName: string;
     encryptedBody: string;
     isEncrypted: boolean;
-  }): Promise<{ message: ChatMessage | null; error?: string }> {
+    vanishMode: VanishMode;
+    previewLabel?: string;
+  }): Promise<{ message: ChatMessage | null; needsUpgrade?: boolean; error?: string }> {
     const bodyToStore = params.encryptedBody;
     if (!bodyToStore.trim()) return { message: null };
-    const now = new Date().toISOString();
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const expiresAtIso = computeMessageExpiryIso(params.vanishMode, now);
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('tmd_chat_messages')
         .insert([
           {
@@ -553,27 +638,54 @@ export const chatService = {
             sender_id: params.senderId,
             sender_name: params.senderName,
             body: bodyToStore,
+            vanish_mode: params.vanishMode,
+            expires_at: expiresAtIso,
           },
         ])
         .select('*')
         .single();
 
+      let upgradedMissing = false;
+      if (
+        error &&
+        (String(error.message || '').toLowerCase().includes('vanish_mode') ||
+          String(error.message || '').toLowerCase().includes('expires_at'))
+      ) {
+        upgradedMissing = true;
+        const fallback = await supabase
+          .from('tmd_chat_messages')
+          .insert([
+            {
+              conversation_id: params.conversationId,
+              sender_id: params.senderId,
+              sender_name: params.senderName,
+              body: bodyToStore,
+            },
+          ])
+          .select('*')
+          .single();
+        data = fallback.data;
+        error = fallback.error;
+      }
+
       if (error) {
-        return { message: null, error: error.message };
+        return { message: null, needsUpgrade: upgradedMissing, error: error.message };
       }
 
       await supabase
         .from('tmd_chat_conversations')
         .update({
-          // Never leak plaintext message preview in conversations metadata table when encrypted
-          last_message_text: params.isEncrypted
-            ? 'Encrypted message'
-            : bodyToStore.slice(0, 140),
-          last_message_at: now,
+          last_message_text: params.previewLabel || (params.isEncrypted ? 'Encrypted message' : bodyToStore.slice(0, 140)),
+          last_message_at: nowIso,
         })
         .eq('id', params.conversationId);
 
-      return { message: data as ChatMessage };
+      const saved = {
+        ...(data as ChatMessage),
+        vanish_mode: (data as ChatMessage).vanish_mode || params.vanishMode,
+        expires_at: (data as ChatMessage).expires_at || expiresAtIso,
+      };
+      return { message: saved, needsUpgrade: upgradedMissing };
     } catch (err: any) {
       return { message: null, error: err?.message || 'Failed to send message' };
     }

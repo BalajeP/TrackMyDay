@@ -14,6 +14,13 @@ import {
   encryptChatMessage,
   decryptChatMessage,
 } from '../utils/e2eeCrypto';
+import {
+  VanishMode,
+  ChatContentPayload,
+  serializeChatContent,
+  parseChatContent,
+  isMessageExpired,
+} from '../utils/chatMediaAndExpiry';
 
 interface ActiveAvatarInfo {
   name: string;
@@ -43,6 +50,7 @@ export function useChat(
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  const [expiryTick, setExpiryTick] = useState(0);
 
   const activeConvIdRef = useRef<string | null>(activeConversationId);
   activeConvIdRef.current = activeConversationId;
@@ -52,6 +60,7 @@ export function useChat(
   const refreshConversations = useCallback(async (silent = false) => {
     if (!myUserId) return;
     if (!silent) setLoadingConversations(true);
+    await chatService.purgeExpiredMessages();
     const res = await chatService.fetchConversations(myUserId);
     if (res.missingTables) {
       setNeedsDatabaseSetup(true);
@@ -70,6 +79,9 @@ export function useChat(
     if (!conversationId) return;
     if (!silent) setLoadingMessages(true);
     const res = await chatService.fetchMessages(conversationId);
+    if (res.needsUpgrade) {
+      setNeedsUpgradeMigration(true);
+    }
     if (res.error) {
       if (!silent) setChatError(res.error);
     } else {
@@ -91,7 +103,7 @@ export function useChat(
     if (!silent) setLoadingMessages(false);
   }, [myUserId]);
 
-  // 1. Register / sync own chat profile + X25519 identity keypair on login or profile edit
+  // 1. Register / sync own chat profile + X25519 identity keypair + purge old-month messages on login
   useEffect(() => {
     if (!userProfile?.id) {
       setMyProfile(null);
@@ -157,14 +169,16 @@ export function useChat(
     refreshConversations,
   ]);
 
-  // 2. Heartbeat last_seen_at while logged in
+  // 2. Heartbeat last_seen_at & live disappearing-message purge timer
   useEffect(() => {
     if (!myUserId || needsDatabaseSetup) return;
     const timer = setInterval(() => {
+      setExpiryTick((t) => t + 1);
       if (navigator.onLine) {
         chatService.touchLastSeen(myUserId);
+        chatService.purgeExpiredMessages();
       }
-    }, 45000);
+    }, 30000);
     return () => clearInterval(timer);
   }, [myUserId, needsDatabaseSetup]);
 
@@ -273,16 +287,21 @@ export function useChat(
   }, [myPrivateKeyBytes, activeEnriched]);
 
   const messages = useMemo<ChatMessage[]>(() => {
-    return rawMessages.map((msg) => {
-      const dec = decryptChatMessage(activeSharedKey, msg.body);
-      return {
-        ...msg,
-        decryptedBody: dec.text,
-        isEncrypted: dec.encrypted,
-        isLocked: dec.locked,
-      };
-    });
-  }, [rawMessages, activeSharedKey]);
+    void expiryTick;
+    return rawMessages
+      .filter((msg) => !isMessageExpired(msg.expires_at, msg.created_at))
+      .map((msg) => {
+        const dec = decryptChatMessage(activeSharedKey, msg.body);
+        const parsedContent = !dec.locked ? parseChatContent(dec.text) : undefined;
+        return {
+          ...msg,
+          decryptedBody: dec.text,
+          parsedContent,
+          isEncrypted: dec.encrypted,
+          isLocked: dec.locked,
+        };
+      });
+  }, [rawMessages, activeSharedKey, expiryTick]);
 
   const searchTmdUsers = useCallback(
     async (query: string) => {
@@ -360,29 +379,44 @@ export function useChat(
     [refreshMessages]
   );
 
-  const declineChatRequest = useCallback(
-    async (conversationId: string) => {
-      setChatError(null);
-      const res = await chatService.updateConversationStatus(conversationId, 'declined');
-      if (res.error) {
-        setChatError(res.error);
-        return false;
-      }
+  const declineChatRequest = useCallback(async (conversationId: string) => {
+    setChatError(null);
+    const res = await chatService.updateConversationStatus(conversationId, 'declined');
+    if (res.error) {
+      setChatError(res.error);
+      return false;
+    }
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.conversation.id === conversationId
+          ? { ...c, conversation: { ...c.conversation, status: 'declined' } }
+          : c
+      )
+    );
+    return true;
+  }, []);
+
+  const setConversationVanishMode = useCallback(
+    async (conversationId: string, vanishMode: VanishMode) => {
       setConversations((prev) =>
         prev.map((c) =>
           c.conversation.id === conversationId
-            ? { ...c, conversation: { ...c.conversation, status: 'declined' } }
+            ? { ...c, conversation: { ...c.conversation, vanish_mode: vanishMode } }
             : c
         )
       );
-      return true;
+      const res = await chatService.updateConversationVanishMode(conversationId, vanishMode);
+      if (res.needsUpgrade) {
+        setNeedsUpgradeMigration(true);
+      }
     },
     []
   );
 
-  const sendMessage = useCallback(
-    async (text: string) => {
-      if (!myUserId || !activeConversationId || !text.trim()) return false;
+  const sendContentMessage = useCallback(
+    async (payload: ChatContentPayload, vanishOverride?: VanishMode) => {
+      if (!myUserId || !activeConversationId) return false;
+      if (payload.kind === 'text' && !payload.text.trim()) return false;
       if (!activeEnriched || activeEnriched.conversation.status !== 'accepted') {
         setChatError('Chat request must be accepted before sending encrypted messages.');
         return false;
@@ -394,10 +428,22 @@ export function useChat(
         return false;
       }
 
+      const mode: VanishMode = vanishOverride || activeEnriched.conversation.vanish_mode || 'month_end';
+      const serialized = serializeChatContent(
+        payload.kind === 'text' ? { kind: 'text', text: payload.text.trim() } : payload
+      );
+      const encryptedBody = encryptChatMessage(activeSharedKey, serialized);
+
+      const previewLabel =
+        payload.kind === 'image'
+          ? 'Encrypted image'
+          : payload.kind === 'gif'
+          ? 'Encrypted GIF'
+          : 'Encrypted message';
+
       setSending(true);
       setChatError(null);
       const senderName = activeUserProfile.name || userProfile?.name || 'TMD User';
-      const encryptedBody = encryptChatMessage(activeSharedKey, text.trim());
 
       const res = await chatService.sendMessage({
         conversationId: activeConversationId,
@@ -405,8 +451,13 @@ export function useChat(
         senderName,
         encryptedBody,
         isEncrypted: true,
+        vanishMode: mode,
+        previewLabel,
       });
       setSending(false);
+      if (res.needsUpgrade) {
+        setNeedsUpgradeMigration(true);
+      }
       if (res.error || !res.message) {
         setChatError(res.error || 'Failed to send message');
         return false;
@@ -423,7 +474,7 @@ export function useChat(
                   ...c,
                   conversation: {
                     ...c.conversation,
-                    last_message_text: 'Encrypted message',
+                    last_message_text: previewLabel,
                     last_message_at: res.message!.created_at,
                   },
                 }
@@ -445,6 +496,13 @@ export function useChat(
       activeUserProfile.name,
       userProfile?.name,
     ]
+  );
+
+  const sendMessage = useCallback(
+    async (text: string, vanishOverride?: VanishMode) => {
+      return sendContentMessage({ kind: 'text', text }, vanishOverride);
+    },
+    [sendContentMessage]
   );
 
   const toggleBlockActiveConversation = useCallback(
@@ -537,6 +595,8 @@ export function useChat(
     sendChatRequest,
     acceptChatRequest,
     declineChatRequest,
+    setConversationVanishMode,
+    sendContentMessage,
     sendMessage,
     toggleBlockActiveConversation,
     deleteConversation,

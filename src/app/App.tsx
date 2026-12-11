@@ -3296,7 +3296,8 @@ export default function App() {
           onSendChatRequest={chat.sendChatRequest}
           onAcceptChatRequest={chat.acceptChatRequest}
           onDeclineChatRequest={chat.declineChatRequest}
-          onSendMessage={chat.sendMessage}
+          onSetVanishMode={chat.setConversationVanishMode}
+          onSendContentMessage={chat.sendContentMessage}
           onToggleBlock={chat.toggleBlockActiveConversation}
           onDeleteConversation={chat.deleteConversation}
           onDeleteMessage={chat.deleteMessage}

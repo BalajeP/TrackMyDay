@@ -22,6 +22,10 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
+  ImagePlus,
+  Film,
+  Timer,
+  AlertTriangle,
 } from 'lucide-react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import {
@@ -31,6 +35,15 @@ import {
   ChatProfile,
   EnrichedConversation,
 } from '../services/chatService';
+import {
+  VanishMode,
+  VANISH_OPTIONS,
+  ChatContentPayload,
+  CURATED_CHAT_GIFS,
+  prepareChatImageFile,
+  getMonthEndCountdownInfo,
+  formatExpiryRemaining,
+} from '../utils/chatMediaAndExpiry';
 
 interface ChatBoxModalProps {
   onClose: () => void;
@@ -58,7 +71,8 @@ interface ChatBoxModalProps {
   onSendChatRequest: (peer: ChatProfile) => Promise<string | null>;
   onAcceptChatRequest: (conversationId: string) => Promise<boolean>;
   onDeclineChatRequest: (conversationId: string) => Promise<boolean>;
-  onSendMessage: (body: string) => Promise<boolean>;
+  onSetVanishMode: (conversationId: string, mode: VanishMode) => Promise<void>;
+  onSendContentMessage: (payload: ChatContentPayload, vanishOverride?: VanishMode) => Promise<boolean>;
   onToggleBlock: (conversationId: string, currentlyBlockedByMe: boolean) => Promise<void>;
   onDeleteConversation: (conversationId: string) => Promise<void>;
   onDeleteMessage: (messageId: string) => Promise<void>;
@@ -187,7 +201,8 @@ export default function ChatBoxModal({
   onSendChatRequest,
   onAcceptChatRequest,
   onDeclineChatRequest,
-  onSendMessage,
+  onSetVanishMode,
+  onSendContentMessage,
   onToggleBlock,
   onDeleteConversation,
   onDeleteMessage,
@@ -200,14 +215,30 @@ export default function ChatBoxModal({
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedUpgradeSql, setCopiedUpgradeSql] = useState(false);
   const [confirmDeleteConv, setConfirmDeleteConv] = useState(false);
+
+  // Media & GIF & Lightbox state
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [customGifUrl, setCustomGifUrl] = useState('');
+  const [pendingMedia, setPendingMedia] = useState<{
+    kind: 'image' | 'gif';
+    dataUrl: string;
+    caption: string;
+  } | null>(null);
+  const [mediaPrepError, setMediaPrepError] = useState<string | null>(null);
+  const [lightboxMediaUrl, setLightboxMediaUrl] = useState<string | null>(null);
+
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const gifFileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const monthEndInfo = getMonthEndCountdownInfo();
   const activeEnriched = conversations.find((c) => c.conversation.id === activeConversationId) || null;
+  const activeVanishMode: VanishMode = activeEnriched?.conversation.vanish_mode || 'month_end';
 
   const acceptedConversations = conversations.filter((c) => c.conversation.status === 'accepted');
   const requestConversations = conversations.filter((c) => c.conversation.status !== 'accepted');
 
-  // Auto-search directory only when query is non-empty (no unrequested listing dump)
+  // Auto-search directory only when query has >= 2 chars
   useEffect(() => {
     if (needsDatabaseSetup) return;
     const trimmed = searchInput.trim();
@@ -228,6 +259,9 @@ export default function ChatBoxModal({
 
   useEffect(() => {
     setConfirmDeleteConv(false);
+    setShowGifPicker(false);
+    setPendingMedia(null);
+    setMediaPrepError(null);
   }, [activeConversationId]);
 
   const handleCopyMyId = async () => {
@@ -254,11 +288,64 @@ export default function ChatBoxModal({
     }
   };
 
+  const handleSelectImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMediaPrepError(null);
+    try {
+      const prepared = await prepareChatImageFile(file);
+      setPendingMedia({ kind: prepared.kind, dataUrl: prepared.dataUrl, caption: '' });
+      setShowGifPicker(false);
+    } catch (err: any) {
+      setMediaPrepError(err?.message || 'Could not process image.');
+    }
+  };
+
+  const handleSendPendingMedia = async () => {
+    if (!pendingMedia || sending) return;
+    const item = pendingMedia;
+    setPendingMedia(null);
+    const payload: ChatContentPayload =
+      item.kind === 'gif'
+        ? { kind: 'gif', url: item.dataUrl, caption: item.caption.trim() || undefined }
+        : { kind: 'image', dataUrl: item.dataUrl, caption: item.caption.trim() || undefined };
+
+    const ok = await onSendContentMessage(payload, activeVanishMode);
+    if (!ok) {
+      setPendingMedia(item);
+    }
+  };
+
+  const handleSendCuratedGif = async (url: string, label?: string) => {
+    setShowGifPicker(false);
+    await onSendContentMessage({ kind: 'gif', url, label }, activeVanishMode);
+  };
+
+  const handleSendCustomGifUrl = async () => {
+    const trimmed = customGifUrl.trim();
+    if (!trimmed) return;
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+      setCustomGifUrl('');
+      setShowGifPicker(false);
+      await onSendContentMessage({ kind: 'gif', url: parsed.toString() }, activeVanishMode);
+    } catch {
+      setMediaPrepError('Please enter a valid http/https GIF URL.');
+    }
+  };
+
   const handleSend = async () => {
+    if (pendingMedia) {
+      await handleSendPendingMedia();
+      return;
+    }
     if (!draft.trim() || sending) return;
     const text = draft;
     setDraft('');
-    const ok = await onSendMessage(text);
+    const ok = await onSendContentMessage({ kind: 'text', text }, activeVanishMode);
     if (!ok) {
       setDraft(text);
     }
@@ -286,9 +373,9 @@ export default function ChatBoxModal({
 
   return (
     <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-gray-900 rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gray-200 dark:border-gray-700 w-full max-w-4xl h-dvh sm:h-[84dvh] flex flex-col overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gray-200 dark:border-gray-700 w-full max-w-4xl h-dvh sm:h-[85dvh] flex flex-col overflow-hidden">
         {/* Top Modal Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <MessageSquareText className="w-4.5 h-4.5" />
@@ -304,7 +391,7 @@ export default function ChatBoxModal({
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                Request-approved &amp; End-to-End Encrypted across TMD accounts
+                Encrypted messages, images &amp; GIFs · Auto-vanish at month end
               </p>
             </div>
           </div>
@@ -344,21 +431,27 @@ export default function ChatBoxModal({
           </div>
         </div>
 
+        {/* Always-Visible Month-End Database Vanish Reminder */}
+        <div className="px-3.5 sm:px-5 py-1.5 bg-amber-50/90 dark:bg-amber-950/40 border-b border-amber-200/80 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-amber-900 dark:text-amber-200 shrink-0">
+          <span className="flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              Reminder: Based on database policy, all chat messages automatically vanish every month end ({monthEndInfo.endDateLabel} ·{' '}
+              {monthEndInfo.daysRemaining === 0 ? 'today!' : `${monthEndInfo.daysRemaining}d left`}) or earlier via 1d / 2d / 1w timer.
+            </span>
+          </span>
+        </div>
+
         {/* Chat Info Banner (toggled by Info button) */}
         {showInfoHelp && (
           <div className="px-4 sm:px-5 py-3 bg-indigo-50/80 dark:bg-indigo-950/50 border-b border-indigo-100 dark:border-indigo-900/70 text-xs text-indigo-900 dark:text-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 animate-in fade-in duration-150">
             <div className="space-y-0.5">
               <p className="font-bold flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>How Request &amp; Accept + End-to-End Encryption Works</span>
+                <span>Request &amp; Accept, E2EE &amp; Auto-Vanish</span>
               </p>
               <p className="text-[11px] text-indigo-800/90 dark:text-indigo-300/90 leading-relaxed">
-                Signed in as <strong>{myDisplayName}</strong>. Share your Chat ID{' '}
-                <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-800 font-mono font-bold">
-                  {myChatCode}
-                </code>{' '}
-                or email. Under <strong>Find Users</strong>, search someone to send a{' '}
-                <strong>Chat Request</strong> — messaging unlocks only after they <strong>Accept</strong>, and all messages are encrypted in your browser using <strong>X25519 + HMAC-SHA256</strong>.
+                Signed in as <strong>{myDisplayName}</strong> ({myChatCode}). Search users under <strong>Find</strong> to send a Chat Request. Once accepted, text, images, and GIFs are encrypted locally (X25519 + HMAC-SHA256) and auto-deleted per timer (<strong>1d / 2d / 1w</strong>) and strictly at every <strong>Month End</strong>.
               </p>
             </div>
             <button
@@ -372,11 +465,11 @@ export default function ChatBoxModal({
           </div>
         )}
 
-        {/* Upgrade 007 Migration Banner (when 006 exists but 007 columns missing) */}
+        {/* Upgrade 007 + 008 Migration Banner */}
         {!needsDatabaseSetup && needsUpgradeMigration && (
-          <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-2 bg-amber-100/70 dark:bg-amber-950/70 border-b border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span className="text-[11px] font-semibold">
-              Run <code className="font-mono">007_chat_requests_and_e2ee.sql</code> in Supabase SQL Editor to enable Request/Accept consent &amp; E2EE keys.
+              Run <code className="font-mono">007</code> / <code className="font-mono">008</code> SQL in Supabase SQL Editor for database-level Request/Accept, E2EE keys &amp; Month-End vanish cleanup.
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -406,12 +499,15 @@ export default function ChatBoxModal({
           </div>
         )}
 
-        {chatError && (
+        {(chatError || mediaPrepError) && (
           <div className="px-4 py-2 bg-red-50 dark:bg-red-950/60 border-b border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-2 shrink-0">
-            <span className="truncate">{chatError}</span>
+            <span className="truncate">{chatError || mediaPrepError}</span>
             <button
               type="button"
-              onClick={onClearError}
+              onClick={() => {
+                onClearError();
+                setMediaPrepError(null);
+              }}
               className="text-[11px] font-bold underline shrink-0 cursor-pointer"
             >
               Dismiss
@@ -419,7 +515,7 @@ export default function ChatBoxModal({
           </div>
         )}
 
-        {/* Database Setup Required View (when 006 SQL migration not run yet) */}
+        {/* Database Setup Required View */}
         {needsDatabaseSetup ? (
           <div className="flex-1 overflow-y-auto p-5 sm:p-8 flex items-center justify-center">
             <div className="max-w-xl w-full p-5 sm:p-6 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-gray-800 space-y-4">
@@ -429,11 +525,12 @@ export default function ChatBoxModal({
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100">
-                    One-Time Supabase Chat Table Setup Needed
+                    One-Time Supabase Chat Setup Needed
                   </h3>
                   <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                    Run migrations <code className="font-mono text-[11px]">006</code> &amp;{' '}
-                    <code className="font-mono text-[11px]">007</code> in your Supabase SQL Editor, then tap Re-Check.
+                    Run migrations <code className="font-mono text-[11px]">006</code>,{' '}
+                    <code className="font-mono text-[11px]">007</code> &amp;{' '}
+                    <code className="font-mono text-[11px]">008</code> in your Supabase SQL Editor, then tap Re-Check.
                   </p>
                 </div>
               </div>
@@ -468,7 +565,7 @@ export default function ChatBoxModal({
               } w-full md:w-80 border-r border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/70 flex-col shrink-0`}
             >
               {/* Own Shareable Chat ID Strip */}
-              <div className="px-3.5 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-gray-800/60 flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-gray-800/60 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 block">
                     Your TMD Chat ID
@@ -573,7 +670,7 @@ export default function ChatBoxModal({
                           No connected chats yet
                         </p>
                         <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                          Search a user by exact Email, Username, or Chat ID under <strong>Find</strong> to send a Chat Request. Messaging opens once accepted.
+                          Search someone under <strong>Find</strong> to send a Chat Request. Messaging unlocks once accepted.
                         </p>
                       </div>
                       <button
@@ -797,7 +894,7 @@ export default function ChatBoxModal({
               </div>
             </div>
 
-            {/* RIGHT PANE: Request Approval Card OR E2EE Active Conversation Thread */}
+            {/* RIGHT PANE: Request Approval Card OR E2EE Media/Vanish Active Thread */}
             <div
               className={`${
                 activeEnriched ? 'flex' : 'hidden md:flex'
@@ -813,14 +910,14 @@ export default function ChatBoxModal({
                       Private, Request-Approved E2EE Chat
                     </h3>
                     <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                      Search a user to send a Chat Request. Both sides must accept before X25519 End-to-End Encrypted messaging begins.
+                      Send encrypted text, photos, and GIFs with disappearing timers (`1d`, `2d`, `1w`) and automatic monthly cleanup.
                     </p>
                   </div>
                 </div>
               ) : (
                 <>
-                  {/* Thread Header */}
-                  <div className="px-3 sm:px-4 py-2.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-gray-900/60 shrink-0">
+                  {/* Thread Header + Disappearing Timer Control */}
+                  <div className="px-3 sm:px-4 py-2.5 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-50/50 dark:bg-gray-900/60 shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <button
                         type="button"
@@ -849,7 +946,7 @@ export default function ChatBoxModal({
                               className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 shrink-0"
                             >
                               <Lock className="w-2.5 h-2.5" />
-                              <span className="hidden sm:inline">Encrypted</span>
+                              <span className="hidden sm:inline">E2EE</span>
                             </span>
                           )}
                         </div>
@@ -865,8 +962,35 @@ export default function ChatBoxModal({
                       </div>
                     </div>
 
-                    {/* Thread Actions */}
-                    <div className="flex items-center gap-1 shrink-0">
+                    {/* Thread Actions + Vanish Timer Dropdown */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {convStatus === 'accepted' && (
+                        <div
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
+                          title="Auto-vanish timer for messages you send (Month End enforced by database)"
+                        >
+                          <Timer className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <select
+                            value={activeVanishMode}
+                            onChange={(e) =>
+                              onSetVanishMode(activeEnriched.conversation.id, e.target.value as VanishMode)
+                            }
+                            aria-label="Message vanish timer"
+                            className="bg-transparent text-[11px] font-bold focus:outline-none cursor-pointer pr-1"
+                          >
+                            {VANISH_OPTIONS.map((opt) => (
+                              <option
+                                key={opt.id}
+                                value={opt.id}
+                                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                              >
+                                Vanish: {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       {(!activeEnriched.conversation.blocked_by || isBlockedByMe) && (
                         <button
                           type="button"
@@ -936,8 +1060,8 @@ export default function ChatBoxModal({
                                 {activeEnriched.peer.display_name} wants to chat with you
                               </h4>
                               <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                                Accept this request to exchange X25519 public keys and start an{' '}
-                                <strong>End-to-End Encrypted</strong> conversation. Until then, no messages can be exchanged.
+                                Accept this request to exchange X25519 keys and start an{' '}
+                                <strong>End-to-End Encrypted</strong> conversation. Until accepted, no messages can be exchanged.
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -970,7 +1094,7 @@ export default function ChatBoxModal({
                                 Waiting for {activeEnriched.peer.display_name} to Accept
                               </h4>
                               <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                                Your encrypted chat request has been sent. You&apos;ll be able to message each other as soon as they accept.
+                                Your encrypted chat request has been sent. Messaging opens as soon as they accept.
                               </p>
                             </div>
                             <button
@@ -1019,13 +1143,19 @@ export default function ChatBoxModal({
                     <>
                       {/* Accepted E2EE Messages Feed */}
                       <div className="flex-1 overflow-y-auto touch-scroll p-3 sm:p-4 space-y-2.5 bg-gray-50/40 dark:bg-gray-950/30">
-                        <div className="flex justify-center">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <div className="flex flex-wrap justify-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                             <Lock className="w-3 h-3" />
                             <span>
                               {isActiveThreadE2EE
-                                ? 'Messages in this chat are End-to-End Encrypted'
+                                ? 'End-to-End Encrypted (Text, Images & GIFs)'
                                 : 'Waiting for recipient E2EE public key...'}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/70 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                            <Timer className="w-3 h-3" />
+                            <span>
+                              Timer: {VANISH_OPTIONS.find((o) => o.id === activeVanishMode)?.label || 'Month End'}
                             </span>
                           </span>
                         </div>
@@ -1040,7 +1170,7 @@ export default function ChatBoxModal({
                               Request accepted — say hello to {activeEnriched.peer.display_name}!
                             </p>
                             <p className="text-[11px] text-gray-400">
-                              Encrypted locally before leaving your device.
+                              Messages vanish per timer (`1d / 2d / 1w`) and strictly at every month end ({monthEndInfo.endDateLabel}).
                             </p>
                           </div>
                         ) : (
@@ -1049,7 +1179,8 @@ export default function ChatBoxModal({
                             const curDay = formatDateDivider(msg.created_at);
                             const prevDay = idx > 0 ? formatDateDivider(messages[idx - 1].created_at) : '';
                             const showDateChip = curDay && curDay !== prevDay;
-                            const shownText = msg.decryptedBody ?? msg.body;
+                            const content = msg.parsedContent;
+                            const vanishLabel = formatExpiryRemaining(msg.expires_at, msg.vanish_mode);
 
                             return (
                               <div key={msg.id} className="space-y-2">
@@ -1063,21 +1194,56 @@ export default function ChatBoxModal({
 
                                 <div className={`flex ${isMine ? 'justify-end' : 'justify-start'} group`}>
                                   <div
-                                    className={`max-w-[82%] sm:max-w-[72%] rounded-2xl px-3.5 py-2 shadow-2xs space-y-1 ${
+                                    className={`max-w-[82%] sm:max-w-[72%] rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 shadow-2xs space-y-1.5 ${
                                       isMine
                                         ? 'bg-indigo-600 text-white rounded-br-sm'
                                         : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200/80 dark:border-gray-700 rounded-bl-sm'
                                     }`}
                                   >
-                                    <p
-                                      className={`text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed ${
-                                        msg.isLocked ? 'italic opacity-80' : ''
-                                      }`}
-                                    >
-                                      {shownText}
-                                    </p>
+                                    {content?.kind === 'image' && (
+                                      <div className="space-y-1.5">
+                                        <img
+                                          src={content.dataUrl}
+                                          alt={content.caption || 'Shared photo'}
+                                          onClick={() => setLightboxMediaUrl(content.dataUrl)}
+                                          className="rounded-xl max-h-60 w-auto object-cover cursor-pointer border border-black/10 dark:border-white/10"
+                                        />
+                                        {content.caption && (
+                                          <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed">
+                                            {content.caption}
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {content?.kind === 'gif' && (
+                                      <div className="space-y-1">
+                                        <img
+                                          src={content.url}
+                                          alt={content.label || content.caption || 'GIF'}
+                                          onClick={() => setLightboxMediaUrl(content.url)}
+                                          className="rounded-xl max-h-48 w-auto object-contain cursor-pointer"
+                                        />
+                                        {content.caption && (
+                                          <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed">
+                                            {content.caption}
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {(!content || content.kind === 'text') && (
+                                      <p
+                                        className={`text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed ${
+                                          msg.isLocked ? 'italic opacity-80' : ''
+                                        }`}
+                                      >
+                                        {content ? content.text : msg.decryptedBody ?? msg.body}
+                                      </p>
+                                    )}
+
                                     <div
-                                      className={`flex items-center justify-end gap-1.5 text-[10px] ${
+                                      className={`flex items-center justify-end gap-1.5 text-[9px] sm:text-[10px] ${
                                         isMine ? 'text-indigo-100/90' : 'text-gray-400 dark:text-gray-500'
                                       }`}
                                     >
@@ -1091,6 +1257,13 @@ export default function ChatBoxModal({
                                           <Trash2 className="w-3 h-3" />
                                         </button>
                                       )}
+                                      <span
+                                        className="inline-flex items-center gap-0.5 opacity-85"
+                                        title={`Vanishes automatically: ${vanishLabel}`}
+                                      >
+                                        <Timer className="w-2.5 h-2.5" />
+                                        <span>{vanishLabel}</span>
+                                      </span>
                                       {msg.isEncrypted && (
                                         <Lock className="w-2.5 h-2.5 opacity-80" title="End-to-End Encrypted" />
                                       )}
@@ -1111,6 +1284,113 @@ export default function ChatBoxModal({
                         <div ref={messagesEndRef} />
                       </div>
 
+                      {/* Staged GIF Picker Popover above Composer */}
+                      {showGifPicker && !isBlocked && (
+                        <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-850 p-3 space-y-2.5 shrink-0 animate-in fade-in duration-150">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                              <Film className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                              <span>Send Animated Reaction / GIF</span>
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => gifFileInputRef.current?.click()}
+                                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 cursor-pointer"
+                              >
+                                Upload .gif
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowGifPicker(false)}
+                                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {CURATED_CHAT_GIFS.map((g) => (
+                              <button
+                                key={g.id}
+                                type="button"
+                                disabled={!isActiveThreadE2EE || sending}
+                                onClick={() => handleSendCuratedGif(g.url, g.label)}
+                                className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 hover:border-indigo-400 hover:scale-[1.03] transition-all cursor-pointer bg-white dark:bg-gray-800"
+                                title={`Send ${g.label}`}
+                              >
+                                <img src={g.url} alt={g.label} className="w-full h-14 sm:h-16 object-cover" />
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="url"
+                              value={customGifUrl}
+                              onChange={(e) => setCustomGifUrl(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleSendCustomGifUrl()}
+                              placeholder="Or paste GIF URL (https://...)"
+                              className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSendCustomGifUrl}
+                              disabled={!customGifUrl.trim() || !isActiveThreadE2EE}
+                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                            >
+                              Send GIF
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Staged Photo / GIF Preview Strip */}
+                      {pendingMedia && !isBlocked && (
+                        <div className="border-t border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-2.5 flex items-center gap-3 shrink-0">
+                          <img
+                            src={pendingMedia.dataUrl}
+                            alt="Preview"
+                            className="w-14 h-14 rounded-xl object-cover border border-indigo-200 dark:border-indigo-700 shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={pendingMedia.caption}
+                            onChange={(e) =>
+                              setPendingMedia({ ...pendingMedia, caption: e.target.value })
+                            }
+                            onKeyDown={(e) => e.key === 'Enter' && handleSendPendingMedia()}
+                            placeholder="Add an optional caption..."
+                            className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setPendingMedia(null)}
+                            className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-white dark:hover:bg-gray-800 cursor-pointer"
+                            title="Discard image"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Hidden File Inputs */}
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleSelectImageFile}
+                        className="hidden"
+                      />
+                      <input
+                        ref={gifFileInputRef}
+                        type="file"
+                        accept="image/gif"
+                        onChange={handleSelectImageFile}
+                        className="hidden"
+                      />
+
                       {/* Composer or Blocked Banner */}
                       {isBlocked ? (
                         <div className="p-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-500 dark:text-gray-400 flex items-center justify-center gap-2">
@@ -1130,7 +1410,33 @@ export default function ChatBoxModal({
                           )}
                         </div>
                       ) : (
-                        <div className="p-2.5 sm:p-3 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-end gap-2 shrink-0">
+                        <div className="p-2.5 sm:p-3 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-end gap-1.5 sm:gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={!isActiveThreadE2EE || sending}
+                            onClick={() => imageInputRef.current?.click()}
+                            className="p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-gray-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer disabled:opacity-50 shrink-0 h-9 sm:h-10 flex items-center justify-center"
+                            title="Send encrypted image or photo"
+                            aria-label="Send image"
+                          >
+                            <ImagePlus className="w-4.5 h-4.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={!isActiveThreadE2EE || sending}
+                            onClick={() => setShowGifPicker((v) => !v)}
+                            className={`px-2.5 rounded-xl border text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-50 shrink-0 h-9 sm:h-10 flex items-center justify-center ${
+                              showGifPicker
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-600'
+                            }`}
+                            title="Send GIF or animated reaction"
+                            aria-label="Open GIF picker"
+                          >
+                            GIF
+                          </button>
+
                           <textarea
                             rows={1}
                             value={draft}
@@ -1143,16 +1449,19 @@ export default function ChatBoxModal({
                             }}
                             disabled={!isActiveThreadE2EE}
                             placeholder={
-                              isActiveThreadE2EE
+                              pendingMedia
+                                ? 'Tap Send to share encrypted media...'
+                                : isActiveThreadE2EE
                                 ? 'Type an encrypted message...'
                                 : 'Waiting for E2EE key exchange...'
                             }
-                            className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-28 disabled:opacity-60"
+                            className="flex-1 px-3 py-2 text-xs sm:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-28 disabled:opacity-60"
                           />
+
                           <button
                             type="button"
                             onClick={handleSend}
-                            disabled={!draft.trim() || sending || !isActiveThreadE2EE}
+                            disabled={(!draft.trim() && !pendingMedia) || sending || !isActiveThreadE2EE}
                             className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 h-9 sm:h-10 shadow-xs"
                             aria-label="Send encrypted message"
                           >
@@ -1169,6 +1478,29 @@ export default function ChatBoxModal({
           </div>
         )}
       </div>
+
+      {/* Fullscreen Image / GIF Lightbox */}
+      {lightboxMediaUrl && (
+        <div
+          className="fixed inset-0 z-[10000] bg-black/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setLightboxMediaUrl(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90dvh] overflow-hidden rounded-2xl border border-white/20 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setLightboxMediaUrl(null)}
+              className="absolute top-3 right-3 p-2 rounded-full bg-black/60 text-white hover:bg-black/90 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={lightboxMediaUrl}
+              alt="Enlarged chat media"
+              className="max-w-full max-h-[85dvh] object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -124,33 +124,33 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'chat',
     shortTitle: 'User Chat',
-    title: 'Cross-Account E2EE TMD User Chat (Request & Accept)',
-    shortDesc: 'Send a Chat Request across Track My Day accounts; once accepted, exchange X25519 keys for End-to-End Encrypted messaging.',
+    title: 'E2EE User Chat, Images, GIFs & Vanish Timers',
+    shortDesc: 'Request-approved X25519 End-to-End Encrypted chat with photos, GIFs, 1d/2d/1w vanish timers & automatic month-end cleanup.',
     badge: 'E2EE Messaging',
     icon: MessageSquareText,
     color: 'from-violet-600 to-indigo-600',
     highlights: [
       'Request & Accept Consent Gate: Searching under Find lets you send a Chat Request — nobody can message you until you tap Accept.',
-      'End-to-End Encrypted (X25519 + HMAC-SHA256): Messages are encrypted inside your browser before sync so the server only stores ciphertext.',
-      'Privacy Search & Masked Directory: Users only appear when searched by 2+ characters (Email, Name, Username, or TMD-XXXX) with masked emails until accepted.',
-      'Realtime Sync, Unread Badges & Safety: Instant updates, green online status dots, read receipts (✓✓), Info (i) guide, Block / Unblock, and delete controls.',
+      'Encrypted Images & GIFs: Share compressed photos or animated GIFs/reactions end-to-end encrypted inside X25519 + HMAC-SHA256.',
+      'Disappearing Timer (1 Day / 2 Days / 1 Week): Pick how long messages stay per chat with live countdown chips on every bubble.',
+      'Database Month-End Auto-Vanish Reminder: A persistent reminder banner tracks days left in the month — all messages permanently vanish at every month end.',
     ],
     steps: [
       {
-        title: '1. Find a User & Send a Chat Request',
-        desc: 'Tap the Chat box icon beside your avatar, open Find, enter at least 2 characters of their Email, Username, Name, or TMD-XXXX Chat ID, and tap their card to send a Chat Request.',
+        title: '1. Find a User, Send Request & Accept',
+        desc: 'Open the Chat box beside your avatar -> Find -> search at least 2 chars -> send Request. Once accepted under Requests, E2EE unlocks automatically.',
       },
       {
-        title: '2. Recipient Accepts Under Requests',
-        desc: 'The recipient sees an unread Request badge, opens Requests, and taps Accept & Unlock Chat (or Decline). No messages can be exchanged before acceptance.',
+        title: '2. Send Encrypted Text, Images & GIFs',
+        desc: 'Use the Image button to attach/caption photos, tap GIF to send animated reaction stickers, upload a .gif, or paste a GIF link — all encrypted before upload.',
       },
       {
-        title: '3. Chat End-to-End Encrypted',
-        desc: 'Once accepted, both accounts verify the 🔒 Encrypted indicator and exchange X25519 keys automatically across desktop and mobile.',
+        title: '3. Choose Vanish Timer (1d / 2d / 1w / Month End)',
+        desc: 'Pick Vanish: Month End, 1 Day, 2 Days, or 1 Week in the chat header. Regardless of timer, the database automatically clears all chat messages at every month end.',
       },
     ],
     proTips: [
-      'Both accounts should open Track My Day once after updating so their X25519 public keys register automatically.',
+      'Both accounts get a persistent reminder banner at the top of Chat showing how many days remain until automatic Month-End message cleanup.',
     ],
   },
   {
