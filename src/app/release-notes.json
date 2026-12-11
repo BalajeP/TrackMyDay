@@ -1,52 +1,57 @@
 {
-  "currentVersion": "10.1.0",
+  "currentVersion": "11.0.0",
   "releaseName": "TrackMyDay",
   "releases": [
     {
-      "version": "10.1.0",
+      "version": "11.0.0",
       "releasedAt": "2026-12-11",
-      "title": "App Update Center, Quick Hub & Smart UX Upgrades",
-      "summary": "Introduces the System / App Update center with live release notes, the new Quick Hub (Saved Links & Editable Table Notes), custom App Base Color theming, mobile-first grids, and full auto-save.",
+      "title": "Cross-Account User Chat, Quick Hub, App Update Center & Major UX Upgrade",
+      "summary": "Major v11.0.0 release introducing real-time Cross-Account TMD User Chat, the in-app System / App Update Center, Quick Hub (Links & Table Notes), custom App Base Color theming, staggered radial navigation, and full auto-save & mobile refinements.",
       "changes": [
         {
           "type": "feature",
-          "title": "System / App Update Center",
-          "description": "Check for new releases from the User Menu or Settings -> App Update, inspect detailed notes of what changed in the update, and apply updates in one tap."
+          "title": "Cross-Account TMD User Chat",
+          "description": "Added a Chat box button beside the user avatar to discover and message any Track My Day account (Main Admin or Sub-Admin) by email, username, name, or TMD-XXXX Chat ID with live delivery, unread badges, online status, read receipts, block/unblock, and delete controls."
         },
         {
           "type": "feature",
-          "title": "Quick Hub: Saved Links & Editable Table Notes",
-          "description": "New Quick page with Links (save sites with categories, pinning, and in-app viewer) and Notes (2x2, 3x3, or custom key-value tables with password masking and one-tap Copy)."
+          "title": "System / App Update Center & Live Release Notes",
+          "description": "Check for newly shipped updates directly from the User Menu or Settings -> App Update, inspect categorized What's New notes served live from /version.json, and install updates cleanly in one tap."
+        },
+        {
+          "type": "feature",
+          "title": "Quick Hub: Saved Links & Editable Key-Value Notes",
+          "description": "New Quick tab with Saved Links (bookmarks, categories, pinning, in-app website viewer + YouTube embeds) and Notes (2x2, 3x3, or custom editable key-value tables with password masking, simplified View toggle, and cross-protocol Copy)."
         },
         {
           "type": "feature",
           "title": "App Base / Accent Color Customizer",
-          "description": "Customize the app primary color in Settings -> Appearance & Theme using curated presets or a live hex color picker that updates tabs, buttons, badges, and menus."
+          "description": "Customize the app primary accent color in Settings -> Appearance & Theme via curated presets or a live hex color picker across tabs, buttons, badges, rings, and gradients."
         },
         {
           "type": "feature",
-          "title": "Workout Target Weight & Collapsible Weight History",
-          "description": "Added an inline Target Weight goal column with celebration feedback when reached, plus a collapsible Weight History list showing the latest weight and 10 rows per page."
+          "title": "Workout Title Edit, Drag Reorder, Target Weight & Highlighted Log",
+          "description": "Edit Workout Type titles inline, reorder workout cards just like Tracking on desktop & mobile, set an inline Target Weight with celebration feedback, and inspect a compact 3-column (15 entries/page) Weight History highlighting Recent (sky), Lowest (green), and Highest (red)."
         },
         {
           "type": "improvement",
-          "title": "Homepage Full Grid, Reordering & Nav Scroll Cues",
-          "description": "Shows all components in a responsive 4-column Quick View grid on mobile, adds drag/long-press component reordering (keeping Home pinned), adapts semi-circle spacing, and adds scroll arrows to header tabs."
+          "title": "Homepage Full 4-Column Grid, Component Reordering & Nav Scroll Cues",
+          "description": "Displays all component icons at once on mobile in a 4-column Quick View grid, supports drag & long-press swapping (keeping Home fixed first), spaces semi-circle spokes along alternating long/short arcs, and adds left/right scroll arrows beside pinned Home."
         },
         {
           "type": "improvement",
-          "title": "Expenses Quick-Action Triangle & Purse Balance",
-          "description": "Tap any expense category card for an upward triangle quick menu (Add Entry, View Details, Add + View), live Spent (red) vs In Hand (green) purse summary, and full auto-save."
+          "title": "Expenses Upward Triangle Quick Menu, Purse Balance & Auto-Save",
+          "description": "Tap any expense category card for Add Entry (+), View Details (Eye), and Add + View (+Eye) circular icons, track Spent (red) vs In Hand (green) purse totals, drag-reorder on touchscreens, and rely on full auto-save."
         },
         {
           "type": "improvement",
-          "title": "Meals Status Shading, Mobile 1-Tap & Color PDF",
-          "description": "Color-coded meal boxes (Green Cooked, Orange Changed, Red Ate Out, Yellow Skip) synced across the table and Export PDF report, plus a dedicated mobile status button."
+          "title": "Meals Status Shading, Mobile 1-Tap Control & Color PDF",
+          "description": "Full-box color shading for Cooked (green), Changed (orange), Ate Out (red), and Skip (yellow) across both the weekly table and top-right Export PDF report, plus a dedicated mobile status toggle."
         },
         {
           "type": "improvement",
-          "title": "Connectivity & Sync Monitor + Updated User Guide",
-          "description": "Clear offline / connectivity-lost alerts with Retry Sync support, plus a refreshed User Guide covering every feature and workflow."
+          "title": "Connectivity Guardrails & Refreshed Interactive User Guide",
+          "description": "Clear offline / connectivity-lost alerts with Retry Sync support and an updated interactive User Guide covering every v11.0.0 feature."
         }
       ]
     },

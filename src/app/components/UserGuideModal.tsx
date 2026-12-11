@@ -13,7 +13,6 @@ import {
   Target,
   Calendar,
   Settings,
-  Smartphone,
   ChevronRight,
   ExternalLink,
   AlertCircle,
@@ -22,11 +21,14 @@ import {
   Shield,
   Zap,
   RefreshCw,
+  MessageSquareText,
 } from 'lucide-react';
+import { APP_VERSION } from '../version';
 
 export type GuideSectionId =
   | 'home'
   | 'overview'
+  | 'chat'
   | 'quick'
   | 'expenses'
   | 'activities'
@@ -98,7 +100,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     highlights: [
       'Pinned Home + Nav Scroll Arrows (‹ / ›): Home stays locked on the left while left/right scroll buttons on the top nav reveal additional component tabs clearly on mobile.',
       'Adaptive Semi-Circle Switcher: Tap the top-left grid button to open a floating arc menu with adaptive spacing and drag/tap component swapping.',
-      'Top-Right User Avatar Menu: Access Settings, User Guide, App Update (with New badge), Install App, and Confirm Logout verification from one menu.',
+      'Top-Right Chat Box & Avatar Menu: Tap the Chat box icon beside your avatar to chat across separate TMD accounts by email, username, or Chat ID; tap your Avatar for Settings, User Guide, App Update, Install App & Confirm Logout.',
       'Multi-Tenant Role Isolation: Click the Track My Day icon in the header anytime to check Main Admin vs Sub-Admin and Edit vs View-Only access.',
     ],
     steps: [
@@ -117,6 +119,38 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
     proTips: [
       'If a yellow "View Only Access Mode" banner is visible, your account was granted read-only access by the Main Admin.',
+    ],
+  },
+  {
+    id: 'chat',
+    shortTitle: 'User Chat',
+    title: 'Cross-Account TMD User Chat & Directory',
+    shortDesc: 'Message any Track My Day account (Main Admin or Sub-Admin) directly using their Email, Name, Username, or TMD-XXXX Chat ID.',
+    badge: 'Real-Time Messaging',
+    icon: MessageSquareText,
+    color: 'from-violet-600 to-indigo-600',
+    highlights: [
+      'Chat Icon Beside Avatar: Tap the Chat box icon next to your top-right avatar anytime; a red unread badge notifies you of new incoming messages.',
+      'Across Separate TMD Accounts: Works between any two TMD accounts — not limited to one household — via a shared Chat Directory & TMD-XXXX Chat ID.',
+      'Realtime Sync, Presence & Read Receipts: Instant message updates, green online status dots, and double-check read indicators (✓✓).',
+      'Privacy & Safety Controls: Built-in Info (i) connection bar, Block / Unblock toggle, and message or full conversation delete.',
+    ],
+    steps: [
+      {
+        title: '1. Find or Share Your Chat ID',
+        desc: 'Tap the Chat icon beside your avatar. Copy your personal TMD-XXXX Chat ID (or tap the Info (i) button in Chat) to share it with another TMD user.',
+      },
+      {
+        title: '2. Message Any TMD User',
+        desc: 'Switch to Find Users or type their Email, Username, Name, or TMD-XXXX code in the search bar, click their card, and send a message.',
+      },
+      {
+        title: '3. Manage Threads & Setup',
+        desc: 'Tap Back on mobile to switch threads cleanly, use Block/Delete in any header if needed, or copy the one-time SQL script if chat tables have not been created yet.',
+      },
+    ],
+    proTips: [
+      'Ask the other person to sign into Track My Day at least once so their account profile appears in the TMD Directory.',
     ],
   },
   {
@@ -300,9 +334,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     tabTarget: 'workout',
     highlights: [
       'Inline Target Weight Column: Edit your target weight directly inside the weigh-in section and unlock a special celebration effect when achieved.',
-      'Collapsible Weight History (10 Rows/Page): Shows your most recent saved weight (by latest date) when collapsed, and expands with Previous / Next pagination.',
-      'Home Quick View Sync: Home always reflects your latest chronological weigh-in automatically.',
-      'Auto-Saved Workout Categories: Create muscle-group routines (Push, Pull, Legs, Cardio, Yoga) and check off sets effortlessly.',
+      'Collapsible Weight History (15 Rows / 3 Columns): Shows your latest weight when collapsed; expands into a 3-column grid highlighting Recent (sky), Lowest (green), and Highest (red) with 15 entries per page.',
+      'Target Weight & Reordering: Edit Target Weight inline for celebration feedback, edit Workout Type titles inline, and drag the grip handle (⋮⋮) to reorder categories on laptop or mobile.',
     ],
     steps: [
       {
@@ -311,7 +344,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: '2. Log Daily Weight & Expand History',
-        desc: 'Add weigh-ins by date. Keep Weight History collapsed to see your latest weight cleanly, or expand it to browse 10 rows per page.',
+        desc: 'Add weigh-ins by date. Keep Weight History collapsed to see your latest weight cleanly, or expand it to browse 15 entries per page across a 3-column grid with Recent, Lowest & Highest highlights.',
       },
       {
         title: '3. Track Exercise Groups',
@@ -403,7 +436,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       'Custom App Base Color Picker: Pick from curated presets or choose any custom hex color in Settings -> Appearance & Theme to re-skin buttons, tabs, badges & menus across the entire app.',
       'Account Info & Welcome Note: Customize Display Name, Photo/Emoji/Letter Avatar, and your Home Welcome Note.',
       'Compact 2-Column Mobile Settings: All Settings topics render together in a stable 2-column grid on mobile without sideways scrolling.',
-      '6-Digit Email OTP & Strict Policy: 3-minute expiring email OTP verification for Forgot Password & Change Password, plus Main Admin Sub-Tenant permission controls.',
+      '6-Digit Email OTP & Strict Policy: 3-minute expiring email OTP verification for Create Account, Forgot Password & Change Password with all 6 password complexity rules, plus Sub-Tenant permissions.',
     ],
     steps: [
       {
@@ -508,9 +541,14 @@ export default function UserGuideModal({
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-extrabold text-gray-900 dark:text-gray-100 text-sm sm:text-lg tracking-tight truncate">
-                Track My Day — User Guide &amp; Assist
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="font-extrabold text-gray-900 dark:text-gray-100 text-sm sm:text-lg tracking-tight truncate">
+                  Track My Day — User Guide &amp; Assist
+                </h2>
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0">
+                  v{APP_VERSION}
+                </span>
+              </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
                 Updated walkthrough covering every feature, shortcut &amp; improvement
               </p>

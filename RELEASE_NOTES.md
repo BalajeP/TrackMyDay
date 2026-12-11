@@ -1,0 +1,60 @@
+# Track My Day — Release Document
+
+## Version 11.0.0 (2026-12-11)
+**Release Title:** Cross-Account User Chat, Quick Hub, App Update Center & Major UX Upgrade
+
+### New Features
+- **Cross-Account TMD User Chat** (`src/app/components/ChatBoxModal.tsx`, `src/app/hooks/useChat.ts`, `src/app/services/chatService.ts`, `supabase/migrations/006_create_tmd_chat_tables.sql`)
+  - Added a **Chat** box button (with live unread badge) directly beside the user avatar in the top header.
+  - Registers every signed-in Main Admin and Sub-Admin in `tmd_chat_profiles` with a shareable **Chat ID** (`TMD-XXXX`), email, username, display name, and avatar.
+  - Supports searching TMD accounts across separate tenants, starting 1-to-1 conversations, Supabase Realtime message sync + Presence online indicators, read receipts (`✓✓`), block/unblock controls, message/thread deletion, Info (`i`) guide, and 1-click SQL setup helper.
+- **System / App Update Center & Live Release Notes** (`src/app/components/AppUpdateModal.tsx`, `src/app/hooks/useAppUpdate.ts`, `src/app/release-notes.json`, `vite.config.ts`)
+  - Added **App Update** to both the top-right User Menu (with live **`New`** badge and avatar dot when an update is available) and **Settings → App Update**.
+  - Serves `src/app/release-notes.json` dynamically as `/version.json` (`Cache-Control: no-store`) in dev and production builds (`dist/version.json`) so users see incoming release notes before updating and apply updates (clearing stale caches & triggering Service Worker `SKIP_WAITING`) in one tap.
+- **Quick Hub: Saved Links & Editable Key-Value Notes** (`src/app/components/Quick.tsx`, `src/app/components/Links.tsx`, `src/app/components/QuickNotes.tsx`)
+  - Split Quick into **1. Links** (categorized bookmarks, pinning, built-in in-app viewer with YouTube embed conversion + browser fallback) and **2. Notes** (`2×2`, `3×3`, or custom editable key-value tables with sensitive value masking, simplified `View` toggle, and HTTPS/HTTP clipboard Copy).
+- **App Base / Accent Color Customizer** (`src/app/utils/accentTheme.ts`, `src/app/App.tsx`)
+  - Added curated accent presets, a custom hex color picker, and **Reset** inside **Settings → Appearance & Theme**, synced per user in Supabase.
+- **Workout Title Edit, Drag Reorder, Target Weight & Highlighted Log** (`src/app/components/WorkoutSchedule.tsx`)
+  - Added inline editing for Workout Type titles and Tracking-style `GripVertical` drag-and-drop / touch reordering.
+  - Added an inline **Target Weight** goal column with confetti celebration when reached.
+  - Added collapsible **Weight History** showing the latest weight when collapsed and expanding into a **3-column grid (15 entries/page)** highlighting **Recent** (sky), **Lowest** (green), and **Highest** (red).
+
+### Improvements & Polish
+- **Homepage Grid, Component Reordering & Nav Scroll Cues** (`src/app/components/Home.tsx`, `src/app/App.tsx`)
+  - Displays all feature components simultaneously on mobile in a 4-column Quick View grid.
+  - Supports desktop drag-and-drop and mobile/desktop long-press / `Reorder` swap controls (with **Home** pinned first) across both Quick View and the floating Semi-Circle Menu.
+  - Added staggered alternating **odd (longer) / even (shorter)** spoke lengths to `FloatingSemiCircleMenu` with left-edge sweep protection so icons never overlap.
+  - Added clickable `‹` / `›` scroll arrows beside the pinned **Home** tab in the header navigation bar.
+- **Expenses Quick Menu, Purse Balance & Full Auto-Save** (`src/app/components/Expenditure.tsx`)
+  - Tapping a Debit/Credit category card opens an upward triangle of 3 circular icons: **Add Entry (`+`)**, **View Details (`Eye`)**, and **Add + View (`+Eye`)**, while **View Details** locks editing controls and shows **Close**.
+  - Displays live **Spent** (red) vs **In Hand** (`Credit - Debit`, green) purse balance across Expenses and Home, touch drag-reorder, and full auto-save.
+- **Meals Color Boxes, Mobile 1-Tap Status & Color PDF** (`src/app/components/MealSchedule.tsx`)
+  - Shades meal cells cleanly by status (**Cooked** green, **Changed** orange, **Ate Out** red, **Skip** yellow) both in the planner table and the top-right **Export PDF** report, with a dedicated mobile 1-tap status button.
+- **Connectivity Monitor & Updated User Guide** (`src/app/utils/networkStatus.ts`, `src/app/components/UserGuideModal.tsx`)
+  - Displays clear offline / connectivity-lost banners at sign-in and inside the app with **Retry Sync**, and updates the interactive **User Guide** for all v11.0.0 capabilities.
+
+---
+
+## Version 10.0.0 (2026-12-01)
+**Release Title:** TrackMyDay Enterprise Core
+
+- Multi-tenant Main Admin and Sub-Admin role management (`003_create_app_users_table.sql`, `004_add_admin_id_to_app_users.sql`) with Edit / View-Only permissions and component/trip isolation.
+- 6-digit email OTP password recovery with 3-minute expiration (`005_secure_password_reset_otp.sql`, `api/forgot-password.ts`).
+- Home Quick View hub, Daily/Trip Expense splits, Daily Activities, Tracking Reminders, Meal Schedule, Workout Log, Plans Roadmap, Calendar with 2026 Sacred Tithi importer, and PWA service worker lock-screen alerts.
+
+---
+
+## Database Migrations Checklist (Supabase SQL Editor)
+Run all migrations in `supabase/migrations/` in numeric order when setting up a fresh project:
+1. `001_create_user_data_table.sql`
+2. `002_create_reset_password_function.sql`
+3. `003_create_app_users_table.sql`
+4. `004_add_admin_id_to_app_users.sql`
+5. `005_secure_password_reset_otp.sql`
+6. `006_create_tmd_chat_tables.sql` *(Required for Cross-Account TMD User Chat)*
+
+## Shipping Future App Updates
+1. Update `"currentVersion"` and prepend a new release entry to `src/app/release-notes.json`.
+2. Sync `"version"` in `package.json` and document changes in `RELEASE_NOTES.md`.
+3. Build/deploy (`npm run build`) — Vite automatically emits `dist/version.json`, and existing users receive the **Update Available** badge + changelog in **App Update**.

@@ -193,8 +193,18 @@ export function useAuth() {
 
     initAuth();
 
-    // Listen for Supabase auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    // Listen for Supabase auth changes (including email confirmation redirects)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (event === 'SIGNED_IN' && newSession?.user && typeof window !== 'undefined') {
+        const hasAuthCallbackParams =
+          window.location.hash.includes('access_token=') ||
+          window.location.search.includes('code=');
+        if (hasAuthCallbackParams) {
+          localStorage.removeItem('tmd_sub_user_session');
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+
       const storedSubUser = localStorage.getItem('tmd_sub_user_session');
       if (!storedSubUser && newSession?.user) {
         setSession(newSession);
@@ -322,6 +332,115 @@ export function useAuth() {
     } catch (err) {
       setError(isLikelyNetworkError(err) ? OFFLINE_ERROR_MESSAGE : `Signup failed: ${err}`);
       return false;
+    }
+  };
+
+  const sendSignupOtp = async (
+    email: string,
+    password: string,
+    confirmPassword: string,
+    name: string
+  ): Promise<{
+    success: boolean;
+    expiresInSeconds?: number;
+    challengeToken?: string;
+    message?: string;
+    error?: string;
+  }> => {
+    setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return { success: false, error: OFFLINE_ERROR_MESSAGE };
+    }
+    try {
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_signup_otp',
+          email,
+          name,
+          password,
+          confirmPassword,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success || !result?.challengeToken) {
+        const msg = result?.error || 'Failed to send verification code.';
+        setError(msg);
+        return { success: false, error: msg };
+      }
+      return {
+        success: true,
+        expiresInSeconds: result.expiresInSeconds || 180,
+        challengeToken: result.challengeToken,
+        message: result.message,
+      };
+    } catch (err) {
+      const msg = isLikelyNetworkError(err)
+        ? OFFLINE_ERROR_MESSAGE
+        : `Failed to send verification code: ${err instanceof Error ? err.message : String(err)}`;
+      setError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
+  const verifySignupOtpAndCreateAccount = async (
+    email: string,
+    password: string,
+    confirmPassword: string,
+    name: string,
+    code: string,
+    challengeToken: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    setError(null);
+    if (!isDeviceOnline()) {
+      setError(OFFLINE_ERROR_MESSAGE);
+      return { success: false, error: OFFLINE_ERROR_MESSAGE };
+    }
+    try {
+      const response = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_signup_otp',
+          email,
+          name,
+          password,
+          confirmPassword,
+          code,
+          challengeToken,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success) {
+        const msg = result?.error || 'Invalid or expired verification code.';
+        setError(msg);
+        return { success: false, error: msg };
+      }
+
+      // Immediately sign in newly verified user (no link click needed)
+      const cleanEmail = email.trim().toLowerCase();
+      const sessionRes = await registerUserSession(cleanEmail);
+      const mainRes = await mainAuthService.signIn(cleanEmail, password);
+      if (mainRes.success && mainRes.profile && mainRes.session) {
+        localStorage.removeItem('tmd_sub_user_session');
+        setSession(mainRes.session);
+        mainRes.profile.activeSessionsCount = sessionRes.activeCount;
+        setUserProfile(mainRes.profile);
+        return { success: true };
+      }
+
+      return {
+        success: false,
+        error: mainRes.error || 'Account verified! Please sign in with your new credentials.',
+      };
+    } catch (err) {
+      const msg = isLikelyNetworkError(err)
+        ? OFFLINE_ERROR_MESSAGE
+        : `Failed to verify code: ${err instanceof Error ? err.message : String(err)}`;
+      setError(msg);
+      return { success: false, error: msg };
     }
   };
 
@@ -497,6 +616,8 @@ export function useAuth() {
     error,
     login,
     signup,
+    sendSignupOtp,
+    verifySignupOtpAndCreateAccount,
     logout,
     sendPasswordResetOtp,
     verifyPasswordResetOtp,

@@ -66,10 +66,12 @@ import OtpPasswordResetFlow from './components/OtpPasswordResetFlow';
 import PWAWrapper from './components/PWAWrapper';
 import UserGuideModal from './components/UserGuideModal';
 import AppUpdateModal, { AppUpdatePanel, AppUpdateStateProps } from './components/AppUpdateModal';
+import ChatBoxModal from './components/ChatBoxModal';
 import { useAuth, AppUserRecord, AppUserProfile } from './hooks/useAuth';
 import { useSupabasePersistedState } from './hooks/useSupabasePersistedState';
 import { usePWA } from './hooks/usePWA';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { useChat } from './hooks/useChat';
 import { Language, t } from './utils/translations';
 import { startNotificationScheduler, stopNotificationScheduler } from './utils/notificationScheduler';
 import {
@@ -912,11 +914,12 @@ function SettingsModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[
                       { title: 'Home Hub, Grid & Reorder', icon: HomeIcon, desc: '4-col mobile orb grid, drag/long-press swap & live snapshots.', color: 'text-indigo-600' },
+                      { title: 'TMD Cross-Account Chat', icon: MessageSquareText, desc: 'Real-time user chat by email/TMD-ID with unread & online badges.', color: 'text-violet-500' },
                       { title: 'Expenses, Purse & Auto-Save', icon: IndianRupee, desc: 'Upward triangle quick actions, Spent vs In Hand & Trip splits.', color: 'text-emerald-500' },
                       { title: 'Quick: Links & Table Notes', icon: Zap, desc: 'In-app link viewer & custom 2x2 / 3x3 key-value notes with copy.', color: 'text-sky-500' },
                       { title: 'Daily Activities & Habits', icon: Activity, desc: 'Mon-Sun checkmarks, streaks, and auto-saved completion bars.', color: 'text-indigo-500' },
                       { title: 'Meal Schedule & Color PDF', icon: Utensils, desc: 'Green/Orange/Red/Yellow meal boxes, mobile 1-tap & Export PDF.', color: 'text-amber-500' },
-                      { title: 'Workout & Target Weight', icon: Dumbbell, desc: 'Routines, 10-row collapsible weight log & target goal celebration.', color: 'text-cyan-500' },
+                      { title: 'Workout, Target & History', icon: Dumbbell, desc: 'Editable titles, drag-reorder, target goal & 15-entry highlighted log.', color: 'text-cyan-500' },
                       { title: 'Plans, Tracking & Calendar', icon: Calendar, desc: 'Short/Long goals, reminders, Sacred Tithi & advance alerts.', color: 'text-pink-500' },
                       { title: 'Theme Colors, OTP & Updates', icon: Palette, desc: 'Custom App Base Color, App Update notes, OTP & sub-tenants.', color: 'text-purple-500' },
                     ].map((item, idx) => {
@@ -2089,6 +2092,8 @@ export default function App() {
     error: authError,
     login,
     signup,
+    sendSignupOtp,
+    verifySignupOtpAndCreateAccount,
     logout,
     sendPasswordResetOtp,
     verifyPasswordResetOtp,
@@ -2110,6 +2115,7 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserGuideModal, setShowUserGuideModal] = useState(false);
   const [showAppUpdateModal, setShowAppUpdateModal] = useState(false);
+  const [showChatModal, setShowChatModal] = useState(false);
   const [showNavDrawer, setShowNavDrawer] = useState(false);
   const [showRadialMenu, setShowRadialMenu] = useState(false);
   const [radialOrigin, setRadialOrigin] = useState<{ x: number; y: number } | null>(null);
@@ -2380,6 +2386,22 @@ export default function App() {
       bgColor: userProfile.isMainAdmin ? '#6366f1' : '#10b981',
     };
   }, [tenantProfile, userProfile]);
+
+  const activeChatAvatar = useMemo(
+    () => ({
+      name: activeUserProfile.name,
+      avatarType: activeUserProfile.avatarType,
+      avatarValue:
+        activeUserProfile.avatarType === 'photo'
+          ? activeUserProfile.photoUrl || ''
+          : activeUserProfile.avatarType === 'emoji'
+          ? activeUserProfile.emoji || ''
+          : activeUserProfile.letter || activeUserProfile.name.charAt(0).toUpperCase(),
+    }),
+    [activeUserProfile]
+  );
+
+  const chat = useChat(userProfile, activeChatAvatar, showChatModal);
 
   // Save tenant-specific profile
   const handleSaveTenantProfile = useCallback((p: PartnerProfile) => {
@@ -2699,6 +2721,8 @@ export default function App() {
         <AuthPage
           onLogin={login}
           onSignup={signup}
+          onSendSignupOtp={sendSignupOtp}
+          onVerifySignupOtp={verifySignupOtpAndCreateAccount}
           onSendResetOtp={sendPasswordResetOtp}
           onVerifyResetOtp={verifyPasswordResetOtp}
           onResetPassword={resetPasswordWithToken}
@@ -2787,8 +2811,34 @@ export default function App() {
               </div>
             </div>
 
-            {/* Single Right Corner User Logo Icon -> Expands Settings, User Guide, Install, Logout + Confirm Logout */}
-            <div ref={userMenuRef} className="relative flex-shrink-0">
+            {/* Right Header Controls: Chat Box Info Icon beside User Logo */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUserMenu(false);
+                  setConfirmLogoutStep(false);
+                  setShowChatModal(true);
+                }}
+                className="relative flex flex-col items-center gap-0.5 sm:gap-1 group cursor-pointer rounded-xl p-1 sm:px-2 hover:bg-indigo-50/70 dark:hover:bg-gray-700/60 transition-colors"
+                title={`TMD User Chat (Your Chat ID: ${chat.myChatCode})`}
+                aria-label="Open TMD User Chat"
+              >
+                <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200/80 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:ring-2 group-hover:ring-indigo-300 transition-all shadow-2xs">
+                  <MessageSquareText className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                  {chat.totalUnreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-gray-800 animate-pulse">
+                      {chat.totalUnreadCount > 99 ? '99+' : chat.totalUnreadCount}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[9px] sm:text-[10px] font-semibold text-gray-700 dark:text-gray-300">
+                  Chat
+                </span>
+              </button>
+
+              {/* Single Right Corner User Logo Icon -> Expands Settings, User Guide, Install, Logout + Confirm Logout */}
+              <div ref={userMenuRef} className="relative flex-shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -2948,6 +2998,7 @@ export default function App() {
                   </div>
                 </div>
               )}
+            </div>
             </div>
           </div>
         </div>
@@ -3215,6 +3266,35 @@ export default function App() {
           onCheckForUpdates={appUpdate.checkForUpdates}
           onApplyUpdate={appUpdate.applyUpdate}
           onClose={() => setShowAppUpdateModal(false)}
+        />
+      )}
+
+      {showChatModal && userProfile && (
+        <ChatBoxModal
+          onClose={() => setShowChatModal(false)}
+          myUserId={chat.myUserId}
+          myChatCode={chat.myChatCode}
+          myDisplayName={activeUserProfile.name}
+          needsDatabaseSetup={chat.needsDatabaseSetup}
+          conversations={chat.conversations}
+          activeConversationId={chat.activeConversationId}
+          onSelectConversation={chat.setActiveConversationId}
+          messages={chat.messages}
+          searchResults={chat.searchResults}
+          searchLoading={chat.searchLoading}
+          loadingConversations={chat.loadingConversations}
+          loadingMessages={chat.loadingMessages}
+          sending={chat.sending}
+          chatError={chat.chatError}
+          onClearError={() => chat.setChatError(null)}
+          onlineUserIds={chat.onlineUserIds}
+          onRefresh={() => chat.refreshConversations(false)}
+          onSearchUsers={chat.searchTmdUsers}
+          onOpenConversationWithUser={chat.openConversationWithUser}
+          onSendMessage={chat.sendMessage}
+          onToggleBlock={chat.toggleBlockActiveConversation}
+          onDeleteConversation={chat.deleteConversation}
+          onDeleteMessage={chat.deleteMessage}
         />
       )}
 

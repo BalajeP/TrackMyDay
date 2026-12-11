@@ -30,11 +30,17 @@ export const mainAuthService = {
    */
   async signUp(email: string, password: string, name: string): Promise<{ success: boolean; profile?: AppUserProfile; session?: any; error?: string }> {
     try {
+      const redirectTo =
+        typeof window !== 'undefined' && window.location?.origin
+          ? `${window.location.origin}/`
+          : undefined;
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: { name: name || '' },
+          ...(redirectTo ? { emailRedirectTo: redirectTo } : {}),
         },
       });
 
@@ -43,7 +49,10 @@ export const mainAuthService = {
       }
 
       if (data.user && !data.session) {
-        return { success: false, error: 'Please check your email to confirm your account.' };
+        return {
+          success: false,
+          error: 'Confirmation link sent! Please check your email inbox (and spam) and tap the verification link to activate your account.',
+        };
       }
 
       if (data.user && data.session) {
