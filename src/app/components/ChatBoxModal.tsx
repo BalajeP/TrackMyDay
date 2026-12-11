@@ -18,10 +18,15 @@ import {
   Database,
   Loader2,
   WifiOff,
+  Lock,
+  Clock,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import {
   CHAT_SETUP_SQL,
+  CHAT_UPGRADE_007_SQL,
   ChatMessage,
   ChatProfile,
   EnrichedConversation,
@@ -33,6 +38,9 @@ interface ChatBoxModalProps {
   myChatCode: string;
   myDisplayName: string;
   needsDatabaseSetup: boolean;
+  needsUpgradeMigration: boolean;
+  isActiveThreadE2EE: boolean;
+  incomingRequestCount: number;
   conversations: EnrichedConversation[];
   activeConversationId: string | null;
   onSelectConversation: (id: string | null) => void;
@@ -47,7 +55,9 @@ interface ChatBoxModalProps {
   onlineUserIds: Set<string>;
   onRefresh: () => void;
   onSearchUsers: (query: string) => void;
-  onOpenConversationWithUser: (peer: ChatProfile) => Promise<string | null>;
+  onSendChatRequest: (peer: ChatProfile) => Promise<string | null>;
+  onAcceptChatRequest: (conversationId: string) => Promise<boolean>;
+  onDeclineChatRequest: (conversationId: string) => Promise<boolean>;
   onSendMessage: (body: string) => Promise<boolean>;
   onToggleBlock: (conversationId: string, currentlyBlockedByMe: boolean) => Promise<void>;
   onDeleteConversation: (conversationId: string) => Promise<void>;
@@ -78,6 +88,14 @@ async function copyTextSafe(text: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function maskEmail(email?: string | null): string {
+  if (!email) return '';
+  const [local, domain] = email.split('@');
+  if (!domain) return email;
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
 }
 
 function isRecentlyOnline(profile: ChatProfile, onlineSet: Set<string>): boolean {
@@ -149,6 +167,9 @@ export default function ChatBoxModal({
   myChatCode,
   myDisplayName,
   needsDatabaseSetup,
+  needsUpgradeMigration,
+  isActiveThreadE2EE,
+  incomingRequestCount,
   conversations,
   activeConversationId,
   onSelectConversation,
@@ -163,34 +184,42 @@ export default function ChatBoxModal({
   onlineUserIds,
   onRefresh,
   onSearchUsers,
-  onOpenConversationWithUser,
+  onSendChatRequest,
+  onAcceptChatRequest,
+  onDeclineChatRequest,
   onSendMessage,
   onToggleBlock,
   onDeleteConversation,
   onDeleteMessage,
 }: ChatBoxModalProps) {
-  const [sidebarTab, setSidebarTab] = useState<'chats' | 'directory'>('chats');
+  const [sidebarTab, setSidebarTab] = useState<'chats' | 'requests' | 'directory'>('chats');
   const [searchInput, setSearchInput] = useState('');
   const [draft, setDraft] = useState('');
   const [showInfoHelp, setShowInfoHelp] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedUpgradeSql, setCopiedUpgradeSql] = useState(false);
   const [confirmDeleteConv, setConfirmDeleteConv] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeEnriched = conversations.find((c) => c.conversation.id === activeConversationId) || null;
 
-  // Debounced directory search
+  const acceptedConversations = conversations.filter((c) => c.conversation.status === 'accepted');
+  const requestConversations = conversations.filter((c) => c.conversation.status !== 'accepted');
+
+  // Auto-search directory only when query is non-empty (no unrequested listing dump)
   useEffect(() => {
     if (needsDatabaseSetup) return;
     const trimmed = searchInput.trim();
-    if (sidebarTab === 'directory' || trimmed.length > 0) {
+    if (trimmed.length >= 2) {
       const timer = setTimeout(() => {
         onSearchUsers(trimmed);
-      }, 220);
+      }, 250);
       return () => clearTimeout(timer);
+    } else {
+      onSearchUsers('');
     }
-  }, [searchInput, sidebarTab, needsDatabaseSetup, onSearchUsers]);
+  }, [searchInput, needsDatabaseSetup, onSearchUsers]);
 
   // Auto-scroll to latest message
   useEffect(() => {
@@ -217,6 +246,14 @@ export default function ChatBoxModal({
     }
   };
 
+  const handleCopyUpgradeSql = async () => {
+    const ok = await copyTextSafe(CHAT_UPGRADE_007_SQL);
+    if (ok) {
+      setCopiedUpgradeSql(true);
+      setTimeout(() => setCopiedUpgradeSql(false), 2000);
+    }
+  };
+
   const handleSend = async () => {
     if (!draft.trim() || sending) return;
     const text = draft;
@@ -227,8 +264,8 @@ export default function ChatBoxModal({
     }
   };
 
-  const filteredConversations = searchInput.trim()
-    ? conversations.filter((item) => {
+  const filteredAccepted = searchInput.trim()
+    ? acceptedConversations.filter((item) => {
         const q = searchInput.toLowerCase();
         return (
           item.peer.display_name.toLowerCase().includes(q) ||
@@ -237,10 +274,15 @@ export default function ChatBoxModal({
           item.peer.chat_code.toLowerCase().includes(q)
         );
       })
-    : conversations;
+    : acceptedConversations;
 
   const isBlocked = Boolean(activeEnriched?.conversation.blocked_by);
   const isBlockedByMe = activeEnriched?.conversation.blocked_by === myUserId;
+  const convStatus = activeEnriched?.conversation.status || 'pending';
+  const isIncomingPending =
+    convStatus === 'pending' && activeEnriched?.conversation.initiated_by !== myUserId;
+  const isOutgoingPending =
+    convStatus === 'pending' && activeEnriched?.conversation.initiated_by === myUserId;
 
   return (
     <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
@@ -252,11 +294,17 @@ export default function ChatBoxModal({
               <MessageSquareText className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 truncate">
-                TMD User Chat
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 truncate">
+                  TMD User Chat
+                </h2>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[9px] font-bold shrink-0">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>E2EE</span>
+                </span>
+              </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                Message any Track My Day account directly
+                Request-approved &amp; End-to-End Encrypted across TMD accounts
               </p>
             </div>
           </div>
@@ -270,7 +318,7 @@ export default function ChatBoxModal({
                   ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
-              title="Chat Box Info & How to Connect"
+              title="Chat Box Info & E2EE Details"
               aria-label="Chat Box Info"
             >
               <Info className="w-4.5 h-4.5" />
@@ -300,14 +348,17 @@ export default function ChatBoxModal({
         {showInfoHelp && (
           <div className="px-4 sm:px-5 py-3 bg-indigo-50/80 dark:bg-indigo-950/50 border-b border-indigo-100 dark:border-indigo-900/70 text-xs text-indigo-900 dark:text-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 animate-in fade-in duration-150">
             <div className="space-y-0.5">
-              <p className="font-bold">How Cross-Account TMD Chat Works</p>
+              <p className="font-bold flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>How Request &amp; Accept + End-to-End Encryption Works</span>
+              </p>
               <p className="text-[11px] text-indigo-800/90 dark:text-indigo-300/90 leading-relaxed">
                 Signed in as <strong>{myDisplayName}</strong>. Share your Chat ID{' '}
                 <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-800 font-mono font-bold">
                   {myChatCode}
                 </code>{' '}
-                or email with another TMD user — then search their email, name, username, or Chat ID under{' '}
-                <strong>Find Users</strong> to start chatting in real time.
+                or email. Under <strong>Find Users</strong>, search someone to send a{' '}
+                <strong>Chat Request</strong> — messaging unlocks only after they <strong>Accept</strong>, and all messages are encrypted in your browser using <strong>X25519 + HMAC-SHA256</strong>.
               </p>
             </div>
             <button
@@ -318,6 +369,32 @@ export default function ChatBoxModal({
               {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedId ? 'Copied ID' : `Copy ${myChatCode}`}</span>
             </button>
+          </div>
+        )}
+
+        {/* Upgrade 007 Migration Banner (when 006 exists but 007 columns missing) */}
+        {!needsDatabaseSetup && needsUpgradeMigration && (
+          <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <span className="text-[11px] font-semibold">
+              Run <code className="font-mono">007_chat_requests_and_e2ee.sql</code> in Supabase SQL Editor to enable Request/Accept consent &amp; E2EE keys.
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleCopyUpgradeSql}
+                className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                {copiedUpgradeSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedUpgradeSql ? 'Copied SQL!' : 'Copy Upgrade SQL'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 text-[11px] font-bold cursor-pointer"
+              >
+                Re-Check
+              </button>
+            </div>
           </div>
         )}
 
@@ -355,11 +432,8 @@ export default function ChatBoxModal({
                     One-Time Supabase Chat Table Setup Needed
                   </h3>
                   <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                    To connect separate Track My Day accounts cleanly, run the migration{' '}
-                    <code className="px-1 py-0.5 rounded bg-white dark:bg-gray-900 font-mono text-[11px]">
-                      supabase/migrations/006_create_tmd_chat_tables.sql
-                    </code>{' '}
-                    in your Supabase SQL Editor, then tap Refresh.
+                    Run migrations <code className="font-mono text-[11px]">006</code> &amp;{' '}
+                    <code className="font-mono text-[11px]">007</code> in your Supabase SQL Editor, then tap Re-Check.
                   </p>
                 </div>
               </div>
@@ -371,7 +445,7 @@ export default function ChatBoxModal({
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
                 >
                   {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedSql ? 'Copied SQL Script!' : 'Copy SQL Script'}</span>
+                  <span>{copiedSql ? 'Copied SQL Script!' : 'Copy Full SQL Script'}</span>
                 </button>
                 <button
                   type="button"
@@ -387,7 +461,7 @@ export default function ChatBoxModal({
         ) : (
           /* Main Responsive 2-Pane Chat Area */
           <div className="flex-1 flex overflow-hidden">
-            {/* LEFT PANE: Conversations + Find Users Directory */}
+            {/* LEFT PANE: Chats / Requests / Find Users */}
             <div
               className={`${
                 activeEnriched ? 'hidden md:flex' : 'flex'
@@ -413,14 +487,20 @@ export default function ChatBoxModal({
                 </button>
               </div>
 
-              {/* Search Input & Tabs */}
+              {/* Search Input & 3 Sub-Tabs */}
               <div className="p-2.5 space-y-2 border-b border-gray-100 dark:border-gray-800">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchInput(val);
+                      if (val.trim().length >= 2 && sidebarTab !== 'directory') {
+                        setSidebarTab('directory');
+                      }
+                    }}
                     placeholder="Search email, name or TMD-ID..."
                     className="w-full pl-8 pr-7 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
@@ -435,65 +515,78 @@ export default function ChatBoxModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-1 bg-gray-200/70 dark:bg-gray-800 p-0.5 rounded-xl">
+                <div className="grid grid-cols-3 gap-1 bg-gray-200/70 dark:bg-gray-800 p-0.5 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setSidebarTab('chats')}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
                       sidebarTab === 'chats'
                         ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-2xs'
                         : 'text-gray-600 dark:text-gray-400'
                     }`}
                   >
-                    <MessageSquareText className="w-3.5 h-3.5" />
-                    <span>Chats ({conversations.length})</span>
+                    <MessageSquareText className="w-3 h-3" />
+                    <span>Chats ({acceptedConversations.length})</span>
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => {
-                      setSidebarTab('directory');
-                      onSearchUsers(searchInput);
-                    }}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    onClick={() => setSidebarTab('requests')}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer relative ${
+                      sidebarTab === 'requests'
+                        ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-2xs'
+                        : 'text-gray-600 dark:text-gray-400'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3" />
+                    <span>Requests</span>
+                    {incomingRequestCount > 0 && (
+                      <span className="px-1 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none">
+                        {incomingRequestCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSidebarTab('directory')}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
                       sidebarTab === 'directory'
                         ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-300 shadow-2xs'
                         : 'text-gray-600 dark:text-gray-400'
                     }`}
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Find Users</span>
+                    <UserPlus className="w-3 h-3" />
+                    <span>Find</span>
                   </button>
                 </div>
               </div>
 
-              {/* Conversation List or Directory Search Results */}
-              <div className="flex-1 overflow-y-auto touch-scroll p-2 space-y-1">
-                {sidebarTab === 'chats' && !searchInput.trim() ? (
-                  filteredConversations.length === 0 ? (
+              {/* Tab Content List */}
+              <div className="flex-1 overflow-y-auto touch-scroll p-2 space-y-1.5">
+                {sidebarTab === 'chats' && (
+                  filteredAccepted.length === 0 ? (
                     <div className="text-center py-10 px-4 space-y-3">
                       <Users className="w-9 h-9 text-gray-300 dark:text-gray-600 mx-auto" />
                       <div className="space-y-1">
                         <p className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                          No chats started yet
+                          No connected chats yet
                         </p>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Find any Track My Day user by email, username, or Chat ID to start messaging.
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                          Search a user by exact Email, Username, or Chat ID under <strong>Find</strong> to send a Chat Request. Messaging opens once accepted.
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setSidebarTab('directory');
-                          onSearchUsers('');
-                        }}
+                        onClick={() => setSidebarTab('directory')}
                         className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
-                        <span>Browse TMD Users</span>
+                        <span>Find a User</span>
                       </button>
                     </div>
                   ) : (
-                    filteredConversations.map(({ conversation, peer, unreadCount }) => {
+                    filteredAccepted.map(({ conversation, peer, unreadCount }) => {
                       const isActive = conversation.id === activeConversationId;
                       const online = isRecentlyOnline(peer, onlineUserIds);
                       return (
@@ -510,8 +603,9 @@ export default function ChatBoxModal({
                           <ChatAvatar profile={peer} isOnline={online} />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-bold text-gray-900 dark:text-gray-100 truncate">
-                                {peer.display_name}
+                              <span className="text-xs font-bold text-gray-900 dark:text-gray-100 truncate flex items-center gap-1">
+                                <Lock className="w-3 h-3 text-emerald-500 shrink-0" />
+                                <span className="truncate">{peer.display_name}</span>
                               </span>
                               <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
                                 {formatMessageTime(conversation.last_message_at)}
@@ -521,7 +615,7 @@ export default function ChatBoxModal({
                               <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
                                 {conversation.blocked_by
                                   ? 'Blocked'
-                                  : conversation.last_message_text || `Chat ID: ${peer.chat_code}`}
+                                  : conversation.last_message_text || 'E2EE chat ready — say hi!'}
                               </span>
                               {unreadCount > 0 && (
                                 <span className="px-1.5 py-0.2 min-w-[18px] text-center rounded-full bg-indigo-600 text-white text-[10px] font-extrabold shrink-0">
@@ -534,67 +628,140 @@ export default function ChatBoxModal({
                       );
                     })
                   )
-                ) : (
-                  /* Directory / Search Results */
-                  <div className="space-y-1.5">
-                    {searchInput.trim() && filteredConversations.length > 0 && (
-                      <>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-2 pt-1">
-                          Existing Chats
-                        </p>
-                        {filteredConversations.map(({ conversation, peer, unreadCount }) => (
-                          <button
-                            key={conversation.id}
-                            type="button"
-                            onClick={() => onSelectConversation(conversation.id)}
-                            className="w-full p-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 flex items-center gap-2.5 text-left hover:border-indigo-300 cursor-pointer"
-                          >
+                )}
+
+                {sidebarTab === 'requests' && (
+                  requestConversations.length === 0 ? (
+                    <div className="text-center py-10 px-4 text-xs text-gray-500 dark:text-gray-400">
+                      No pending chat requests right now.
+                    </div>
+                  ) : (
+                    requestConversations.map(({ conversation, peer }) => {
+                      const incoming =
+                        conversation.status === 'pending' &&
+                        conversation.initiated_by !== myUserId;
+                      const outgoing =
+                        conversation.status === 'pending' &&
+                        conversation.initiated_by === myUserId;
+                      return (
+                        <div
+                          key={conversation.id}
+                          onClick={() => onSelectConversation(conversation.id)}
+                          className={`p-2.5 rounded-xl bg-white dark:bg-gray-800 border transition-all cursor-pointer space-y-2 ${
+                            conversation.id === activeConversationId
+                              ? 'border-indigo-300 dark:border-indigo-700'
+                              : 'border-gray-100 dark:border-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
                             <ChatAvatar profile={peer} isOnline={isRecentlyOnline(peer, onlineUserIds)} size="sm" />
                             <div className="min-w-0 flex-1">
-                              <span className="text-xs font-bold text-gray-900 dark:text-gray-100 block truncate">
-                                {peer.display_name}
-                              </span>
-                              <span className="text-[10px] text-gray-400 block truncate">
-                                {peer.email || peer.chat_code}
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-gray-900 dark:text-gray-100 truncate">
+                                  {peer.display_name}
+                                </span>
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 shrink-0">
+                                  {peer.chat_code}
+                                </span>
+                              </div>
+                              <span className="text-[10px] text-gray-500 dark:text-gray-400 block truncate">
+                                {incoming
+                                  ? 'Incoming chat request'
+                                  : outgoing
+                                  ? 'Pending approval...'
+                                  : 'Request declined'}
                               </span>
                             </div>
-                            {unreadCount > 0 && (
-                              <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
-                                {unreadCount}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </>
-                    )}
+                          </div>
 
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-2 pt-1">
-                      TMD Accounts Directory
-                    </p>
+                          {incoming && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex items-center gap-1.5 pt-1 border-t border-gray-100 dark:border-gray-700"
+                            >
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await onAcceptChatRequest(conversation.id);
+                                  setSidebarTab('chats');
+                                }}
+                                className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Accept</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeclineChatRequest(conversation.id)}
+                                className="flex-1 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-red-50 dark:hover:bg-red-950/50 text-gray-700 dark:text-gray-200 hover:text-red-600 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Decline</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )
+                )}
 
-                    {searchLoading ? (
-                      <div className="flex items-center justify-center py-8 text-gray-400">
+                {sidebarTab === 'directory' && (
+                  <div className="space-y-2">
+                    {searchInput.trim().length < 2 ? (
+                      <div className="text-center py-8 px-3 space-y-2">
+                        <Search className="w-7 h-7 text-gray-300 dark:text-gray-600 mx-auto" />
+                        <p className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                          Search to Connect
+                        </p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                          Enter at least 2 characters of someone&apos;s{' '}
+                          <strong>Email</strong>, <strong>Username</strong>, <strong>Name</strong>, or{' '}
+                          <code className="font-mono font-bold">TMD-XXXX</code> ID to send an encrypted chat request.
+                        </p>
+                      </div>
+                    ) : searchLoading ? (
+                      <div className="flex items-center justify-center py-8">
                         <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
                       </div>
                     ) : searchResults.length === 0 ? (
                       <div className="text-center py-8 px-3 text-xs text-gray-500 dark:text-gray-400">
-                        No other TMD users found{searchInput.trim() ? ` matching "${searchInput}"` : ' yet'}. Ask them to open Track My Day once to appear here!
+                        No TMD user found matching &quot;{searchInput}&quot;.
                       </div>
                     ) : (
                       searchResults.map((peer) => {
-                        const online = isRecentlyOnline(peer, onlineUserIds);
+                        const existing = conversations.find(
+                          (c) =>
+                            c.conversation.participant_a === peer.user_id ||
+                            c.conversation.participant_b === peer.user_id
+                        );
+                        const existingStatus = existing?.conversation.status;
+                        const statusLabel =
+                          existingStatus === 'accepted'
+                            ? 'Open'
+                            : existingStatus === 'pending'
+                            ? existing?.conversation.initiated_by === myUserId
+                              ? 'Pending'
+                              : 'Respond'
+                            : 'Request';
+
                         return (
                           <button
                             key={peer.user_id}
                             type="button"
                             onClick={async () => {
-                              await onOpenConversationWithUser(peer);
-                              setSidebarTab('chats');
+                              if (existing) {
+                                onSelectConversation(existing.conversation.id);
+                                setSidebarTab(existing.conversation.status === 'accepted' ? 'chats' : 'requests');
+                              } else {
+                                await onSendChatRequest(peer);
+                                setSidebarTab('requests');
+                              }
                               setSearchInput('');
                             }}
                             className="w-full p-2.5 rounded-xl bg-white dark:bg-gray-800/90 border border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-700 flex items-center gap-2.5 text-left transition-all cursor-pointer"
                           >
-                            <ChatAvatar profile={peer} isOnline={online} size="sm" />
+                            <ChatAvatar profile={peer} isOnline={isRecentlyOnline(peer, onlineUserIds)} size="sm" />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs font-bold text-gray-900 dark:text-gray-100 truncate">
@@ -605,11 +772,21 @@ export default function ChatBoxModal({
                                 </span>
                               </div>
                               <span className="text-[10px] text-gray-500 dark:text-gray-400 block truncate">
-                                {peer.email || peer.username || (peer.role === 'admin' ? 'Main Admin' : 'Sub Admin')}
+                                {existingStatus === 'accepted'
+                                  ? peer.email || peer.username
+                                  : maskEmail(peer.email) || peer.username || 'TMD Account'}
                               </span>
                             </div>
-                            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
-                              Chat →
+                            <span
+                              className={`text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 ${
+                                statusLabel === 'Open'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                  : statusLabel === 'Pending'
+                                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                  : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300'
+                              }`}
+                            >
+                              {statusLabel}
                             </span>
                           </button>
                         );
@@ -620,7 +797,7 @@ export default function ChatBoxModal({
               </div>
             </div>
 
-            {/* RIGHT PANE: Active Message Thread */}
+            {/* RIGHT PANE: Request Approval Card OR E2EE Active Conversation Thread */}
             <div
               className={`${
                 activeEnriched ? 'flex' : 'hidden md:flex'
@@ -629,15 +806,14 @@ export default function ChatBoxModal({
               {!activeEnriched ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
                   <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                    <MessageSquareText className="w-7 h-7" />
+                    <Lock className="w-7 h-7" />
                   </div>
                   <div className="max-w-sm space-y-1">
                     <h3 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
-                      Select a Conversation or Find a User
+                      Private, Request-Approved E2EE Chat
                     </h3>
                     <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                      Chat securely with friends, family, or teammates across any Track My Day account using their email, name, or{' '}
-                      <code className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">TMD-ID</code>.
+                      Search a user to send a Chat Request. Both sides must accept before X25519 End-to-End Encrypted messaging begins.
                     </p>
                   </div>
                 </div>
@@ -667,16 +843,29 @@ export default function ChatBoxModal({
                           <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 shrink-0">
                             {activeEnriched.peer.chat_code}
                           </span>
+                          {convStatus === 'accepted' && isActiveThreadE2EE && (
+                            <span
+                              title="End-to-End Encrypted via X25519 + HMAC-SHA256"
+                              className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 shrink-0"
+                            >
+                              <Lock className="w-2.5 h-2.5" />
+                              <span className="hidden sm:inline">Encrypted</span>
+                            </span>
+                          )}
                         </div>
                         <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-                          {isRecentlyOnline(activeEnriched.peer, onlineUserIds)
+                          {convStatus !== 'accepted'
+                            ? convStatus === 'pending'
+                              ? 'Pending chat request approval'
+                              : 'Chat request declined'
+                            : isRecentlyOnline(activeEnriched.peer, onlineUserIds)
                             ? 'Online now'
-                            : activeEnriched.peer.email || 'TMD Account'}
+                            : activeEnriched.peer.email || 'Connected TMD User'}
                         </p>
                       </div>
                     </div>
 
-                    {/* Thread Actions (Block & Delete) */}
+                    {/* Thread Actions */}
                     <div className="flex items-center gap-1 shrink-0">
                       {(!activeEnriched.conversation.blocked_by || isBlockedByMe) && (
                         <button
@@ -726,125 +915,253 @@ export default function ChatBoxModal({
                     </div>
                   </div>
 
-                  {/* Messages Feed */}
-                  <div className="flex-1 overflow-y-auto touch-scroll p-3 sm:p-4 space-y-2.5 bg-gray-50/40 dark:bg-gray-950/30">
-                    {loadingMessages && messages.length === 0 ? (
-                      <div className="flex items-center justify-center h-full">
-                        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
-                      </div>
-                    ) : messages.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center h-full text-center px-4 space-y-1">
-                        <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                          Say hello to {activeEnriched.peer.display_name}!
-                        </p>
-                        <p className="text-[11px] text-gray-400">
-                          Messages sync in real time across devices.
-                        </p>
-                      </div>
-                    ) : (
-                      messages.map((msg, idx) => {
-                        const isMine = msg.sender_id === myUserId;
-                        const curDay = formatDateDivider(msg.created_at);
-                        const prevDay = idx > 0 ? formatDateDivider(messages[idx - 1].created_at) : '';
-                        const showDateChip = curDay && curDay !== prevDay;
+                  {/* Consent Gates OR Messages */}
+                  {convStatus !== 'accepted' ? (
+                    <div className="flex-1 flex items-center justify-center p-6 bg-gray-50/40 dark:bg-gray-950/30">
+                      <div className="max-w-sm w-full p-5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xs text-center space-y-4">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
+                          {isIncomingPending ? (
+                            <UserPlus className="w-6 h-6" />
+                          ) : convStatus === 'declined' ? (
+                            <XCircle className="w-6 h-6 text-red-500" />
+                          ) : (
+                            <Clock className="w-6 h-6" />
+                          )}
+                        </div>
 
-                        return (
-                          <div key={msg.id} className="space-y-2">
-                            {showDateChip && (
-                              <div className="flex justify-center my-1">
-                                <span className="px-2.5 py-0.5 rounded-full bg-gray-200/80 dark:bg-gray-800 text-[10px] font-semibold text-gray-600 dark:text-gray-400">
-                                  {curDay}
-                                </span>
-                              </div>
-                            )}
-
-                            <div className={`flex ${isMine ? 'justify-end' : 'justify-start'} group`}>
-                              <div
-                                className={`max-w-[82%] sm:max-w-[72%] rounded-2xl px-3.5 py-2 shadow-2xs space-y-1 ${
-                                  isMine
-                                    ? 'bg-indigo-600 text-white rounded-br-sm'
-                                    : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200/80 dark:border-gray-700 rounded-bl-sm'
-                                }`}
-                              >
-                                <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed">
-                                  {msg.body}
-                                </p>
-                                <div
-                                  className={`flex items-center justify-end gap-1.5 text-[10px] ${
-                                    isMine ? 'text-indigo-100/90' : 'text-gray-400 dark:text-gray-500'
-                                  }`}
-                                >
-                                  {isMine && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onDeleteMessage(msg.id)}
-                                      className="opacity-0 group-hover:opacity-100 hover:text-white transition-opacity cursor-pointer"
-                                      title="Delete message"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                  <span>{formatMessageTime(msg.created_at)}</span>
-                                  {isMine &&
-                                    (msg.read_at ? (
-                                      <CheckCheck className="w-3.5 h-3.5 text-emerald-300" title="Read" />
-                                    ) : (
-                                      <Check className="w-3 h-3 opacity-80" title="Sent" />
-                                    ))}
-                                </div>
-                              </div>
+                        {isIncomingPending && (
+                          <>
+                            <div className="space-y-1">
+                              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+                                {activeEnriched.peer.display_name} wants to chat with you
+                              </h4>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                                Accept this request to exchange X25519 public keys and start an{' '}
+                                <strong>End-to-End Encrypted</strong> conversation. Until then, no messages can be exchanged.
+                              </p>
                             </div>
-                          </div>
-                        );
-                      })
-                    )}
-                    <div ref={messagesEndRef} />
-                  </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await onAcceptChatRequest(activeEnriched.conversation.id);
+                                  setSidebarTab('chats');
+                                }}
+                                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>Accept &amp; Unlock Chat</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeclineChatRequest(activeEnriched.conversation.id)}
+                                className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-red-50 dark:hover:bg-red-950/50 text-gray-700 dark:text-gray-200 hover:text-red-600 text-xs font-bold cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          </>
+                        )}
 
-                  {/* Composer or Blocked Banner */}
-                  {isBlocked ? (
-                    <div className="p-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-500 dark:text-gray-400 flex items-center justify-center gap-2">
-                      <span>
-                        {isBlockedByMe
-                          ? 'You blocked this conversation.'
-                          : 'Messages are disabled for this conversation.'}
-                      </span>
-                      {isBlockedByMe && (
-                        <button
-                          type="button"
-                          onClick={() => onToggleBlock(activeEnriched.conversation.id, true)}
-                          className="text-indigo-600 dark:text-indigo-400 font-bold underline cursor-pointer"
-                        >
-                          Unblock
-                        </button>
-                      )}
+                        {isOutgoingPending && (
+                          <>
+                            <div className="space-y-1">
+                              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+                                Waiting for {activeEnriched.peer.display_name} to Accept
+                              </h4>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                                Your encrypted chat request has been sent. You&apos;ll be able to message each other as soon as they accept.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteConversation(activeEnriched.conversation.id)}
+                              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                            >
+                              Cancel Request
+                            </button>
+                          </>
+                        )}
+
+                        {convStatus === 'declined' && (
+                          <>
+                            <div className="space-y-1">
+                              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+                                Chat Request Declined
+                              </h4>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                This chat request was declined. You can remove it or send a fresh request.
+                              </p>
+                            </div>
+                            <div className="flex items-center justify-center gap-2">
+                              {!isBlocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSendChatRequest(activeEnriched.peer)}
+                                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  Send Request Again
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onDeleteConversation(activeEnriched.conversation.id)}
+                                className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-600 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   ) : (
-                    <div className="p-2.5 sm:p-3 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-end gap-2 shrink-0">
-                      <textarea
-                        rows={1}
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSend();
-                          }
-                        }}
-                        placeholder="Type a message..."
-                        className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-28"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSend}
-                        disabled={!draft.trim() || sending}
-                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 h-9 sm:h-10 shadow-xs"
-                        aria-label="Send message"
-                      >
-                        {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                        <span className="hidden sm:inline">Send</span>
-                      </button>
-                    </div>
+                    <>
+                      {/* Accepted E2EE Messages Feed */}
+                      <div className="flex-1 overflow-y-auto touch-scroll p-3 sm:p-4 space-y-2.5 bg-gray-50/40 dark:bg-gray-950/30">
+                        <div className="flex justify-center">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <Lock className="w-3 h-3" />
+                            <span>
+                              {isActiveThreadE2EE
+                                ? 'Messages in this chat are End-to-End Encrypted'
+                                : 'Waiting for recipient E2EE public key...'}
+                            </span>
+                          </span>
+                        </div>
+
+                        {loadingMessages && messages.length === 0 ? (
+                          <div className="flex items-center justify-center h-40">
+                            <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+                          </div>
+                        ) : messages.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-12 text-center px-4 space-y-1">
+                            <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
+                              Request accepted — say hello to {activeEnriched.peer.display_name}!
+                            </p>
+                            <p className="text-[11px] text-gray-400">
+                              Encrypted locally before leaving your device.
+                            </p>
+                          </div>
+                        ) : (
+                          messages.map((msg, idx) => {
+                            const isMine = msg.sender_id === myUserId;
+                            const curDay = formatDateDivider(msg.created_at);
+                            const prevDay = idx > 0 ? formatDateDivider(messages[idx - 1].created_at) : '';
+                            const showDateChip = curDay && curDay !== prevDay;
+                            const shownText = msg.decryptedBody ?? msg.body;
+
+                            return (
+                              <div key={msg.id} className="space-y-2">
+                                {showDateChip && (
+                                  <div className="flex justify-center my-1">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-gray-200/80 dark:bg-gray-800 text-[10px] font-semibold text-gray-600 dark:text-gray-400">
+                                      {curDay}
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className={`flex ${isMine ? 'justify-end' : 'justify-start'} group`}>
+                                  <div
+                                    className={`max-w-[82%] sm:max-w-[72%] rounded-2xl px-3.5 py-2 shadow-2xs space-y-1 ${
+                                      isMine
+                                        ? 'bg-indigo-600 text-white rounded-br-sm'
+                                        : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200/80 dark:border-gray-700 rounded-bl-sm'
+                                    }`}
+                                  >
+                                    <p
+                                      className={`text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed ${
+                                        msg.isLocked ? 'italic opacity-80' : ''
+                                      }`}
+                                    >
+                                      {shownText}
+                                    </p>
+                                    <div
+                                      className={`flex items-center justify-end gap-1.5 text-[10px] ${
+                                        isMine ? 'text-indigo-100/90' : 'text-gray-400 dark:text-gray-500'
+                                      }`}
+                                    >
+                                      {isMine && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onDeleteMessage(msg.id)}
+                                          className="opacity-0 group-hover:opacity-100 hover:text-white transition-opacity cursor-pointer"
+                                          title="Delete message"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                      {msg.isEncrypted && (
+                                        <Lock className="w-2.5 h-2.5 opacity-80" title="End-to-End Encrypted" />
+                                      )}
+                                      <span>{formatMessageTime(msg.created_at)}</span>
+                                      {isMine &&
+                                        (msg.read_at ? (
+                                          <CheckCheck className="w-3.5 h-3.5 text-emerald-300" title="Read" />
+                                        ) : (
+                                          <Check className="w-3 h-3 opacity-80" title="Sent" />
+                                        ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                        <div ref={messagesEndRef} />
+                      </div>
+
+                      {/* Composer or Blocked Banner */}
+                      {isBlocked ? (
+                        <div className="p-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-500 dark:text-gray-400 flex items-center justify-center gap-2">
+                          <span>
+                            {isBlockedByMe
+                              ? 'You blocked this conversation.'
+                              : 'Messages are disabled for this conversation.'}
+                          </span>
+                          {isBlockedByMe && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleBlock(activeEnriched.conversation.id, true)}
+                              className="text-indigo-600 dark:text-indigo-400 font-bold underline cursor-pointer"
+                            >
+                              Unblock
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="p-2.5 sm:p-3 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-end gap-2 shrink-0">
+                          <textarea
+                            rows={1}
+                            value={draft}
+                            onChange={(e) => setDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                handleSend();
+                              }
+                            }}
+                            disabled={!isActiveThreadE2EE}
+                            placeholder={
+                              isActiveThreadE2EE
+                                ? 'Type an encrypted message...'
+                                : 'Waiting for E2EE key exchange...'
+                            }
+                            className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none max-h-28 disabled:opacity-60"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSend}
+                            disabled={!draft.trim() || sending || !isActiveThreadE2EE}
+                            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 h-9 sm:h-10 shadow-xs"
+                            aria-label="Send encrypted message"
+                          >
+                            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                            <span className="hidden sm:inline">Send</span>
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </>
               )}

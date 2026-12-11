@@ -8,6 +8,12 @@ import {
   EnrichedConversation,
   generateDeterministicChatCode,
 } from '../services/chatService';
+import {
+  ensureLocalIdentityKeypair,
+  deriveRoomSharedKey,
+  encryptChatMessage,
+  decryptChatMessage,
+} from '../utils/e2eeCrypto';
 
 interface ActiveAvatarInfo {
   name: string;
@@ -24,10 +30,12 @@ export function useChat(
   const myChatCode = useMemo(() => generateDeterministicChatCode(myUserId), [myUserId]);
 
   const [myProfile, setMyProfile] = useState<ChatProfile | null>(null);
+  const [myPrivateKeyBytes, setMyPrivateKeyBytes] = useState<Uint8Array | null>(null);
   const [needsDatabaseSetup, setNeedsDatabaseSetup] = useState(false);
+  const [needsUpgradeMigration, setNeedsUpgradeMigration] = useState(false);
   const [conversations, setConversations] = useState<EnrichedConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [rawMessages, setRawMessages] = useState<ChatMessage[]>([]);
   const [searchResults, setSearchResults] = useState<ChatProfile[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [loadingConversations, setLoadingConversations] = useState(false);
@@ -52,6 +60,7 @@ export function useChat(
       if (!silent) setChatError(res.error);
     } else {
       setNeedsDatabaseSetup(false);
+      if (res.needsUpgrade) setNeedsUpgradeMigration(true);
       setConversations(res.items);
     }
     if (!silent) setLoadingConversations(false);
@@ -64,7 +73,7 @@ export function useChat(
     if (res.error) {
       if (!silent) setChatError(res.error);
     } else {
-      setMessages(res.messages);
+      setRawMessages(res.messages);
       if (isChatOpenRef.current && myUserId) {
         const hasUnreadFromPeer = res.messages.some(
           (m) => m.sender_id !== myUserId && !m.read_at
@@ -82,19 +91,34 @@ export function useChat(
     if (!silent) setLoadingMessages(false);
   }, [myUserId]);
 
-  // 1. Register / sync own chat profile on login or profile edit
+  // 1. Register / sync own chat profile + X25519 identity keypair on login or profile edit
   useEffect(() => {
     if (!userProfile?.id) {
       setMyProfile(null);
+      setMyPrivateKeyBytes(null);
       setConversations([]);
-      setMessages([]);
+      setRawMessages([]);
       setActiveConversationId(null);
       setNeedsDatabaseSetup(false);
+      setNeedsUpgradeMigration(false);
       return;
     }
 
     let cancelled = false;
     (async () => {
+      const existingRes = await chatService.fetchMyProfileRow(userProfile.id);
+      if (cancelled) return;
+      if (existingRes.missingTables) {
+        setNeedsDatabaseSetup(true);
+        return;
+      }
+
+      const { publicKeyB64, privateKeyBytes, encryptedBackup } = ensureLocalIdentityKeypair(
+        userProfile.id,
+        existingRes.profile?.e2ee_key_backup
+      );
+      setMyPrivateKeyBytes(privateKeyBytes);
+
       const res = await chatService.upsertMyProfile({
         userId: userProfile.id,
         email: userProfile.email,
@@ -103,12 +127,16 @@ export function useChat(
         avatarType: activeUserProfile.avatarType,
         avatarValue: activeUserProfile.avatarValue,
         role: userProfile.isMainAdmin ? 'admin' : 'subadmin',
+        e2eePublicKey: publicKeyB64,
+        e2eeKeyBackup: encryptedBackup,
       });
+
       if (cancelled) return;
       if (res.missingTables) {
         setNeedsDatabaseSetup(true);
       } else {
         setNeedsDatabaseSetup(false);
+        setNeedsUpgradeMigration(res.needsUpgrade);
         if (res.profile) setMyProfile(res.profile);
         refreshConversations(true);
       }
@@ -140,7 +168,7 @@ export function useChat(
     return () => clearInterval(timer);
   }, [myUserId, needsDatabaseSetup]);
 
-  // 3. Realtime messages + conversations + presence tracking
+  // 3. Realtime messages + conversations + profiles + presence tracking
   useEffect(() => {
     if (!myUserId || needsDatabaseSetup) return;
 
@@ -166,6 +194,13 @@ export function useChat(
           refreshConversations(true);
         }
       )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'tmd_chat_profiles' },
+        () => {
+          refreshConversations(true);
+        }
+      )
       .subscribe();
 
     const presenceChannel = supabase.channel('tmd-chat-online', {
@@ -183,7 +218,6 @@ export function useChat(
         }
       });
 
-    // Reliable fallback poll if Supabase replication is not enabled for custom tables
     const fallbackTimer = setInterval(() => {
       if (!navigator.onLine) return;
       refreshConversations(true);
@@ -204,16 +238,62 @@ export function useChat(
     if (isChatOpen && !needsDatabaseSetup) {
       refreshConversations(true);
       if (activeConversationId) {
-        refreshMessages(activeConversationId, false);
+        const activeConv = conversations.find((c) => c.conversation.id === activeConversationId);
+        if (activeConv?.conversation.status === 'accepted') {
+          refreshMessages(activeConversationId, false);
+        } else {
+          setRawMessages([]);
+        }
+      } else {
+        setRawMessages([]);
       }
     }
   }, [isChatOpen, activeConversationId, needsDatabaseSetup, refreshConversations, refreshMessages]);
 
+  const activeEnriched = useMemo(
+    () => conversations.find((c) => c.conversation.id === activeConversationId) || null,
+    [conversations, activeConversationId]
+  );
+
+  // Derive shared X25519 conversation key when accepted and both keys exist
+  const activeSharedKey = useMemo(() => {
+    if (
+      !myPrivateKeyBytes ||
+      !activeEnriched ||
+      activeEnriched.conversation.status !== 'accepted' ||
+      !activeEnriched.peer.e2ee_public_key
+    ) {
+      return null;
+    }
+    return deriveRoomSharedKey(
+      myPrivateKeyBytes,
+      activeEnriched.peer.e2ee_public_key,
+      activeEnriched.conversation.room_key
+    );
+  }, [myPrivateKeyBytes, activeEnriched]);
+
+  const messages = useMemo<ChatMessage[]>(() => {
+    return rawMessages.map((msg) => {
+      const dec = decryptChatMessage(activeSharedKey, msg.body);
+      return {
+        ...msg,
+        decryptedBody: dec.text,
+        isEncrypted: dec.encrypted,
+        isLocked: dec.locked,
+      };
+    });
+  }, [rawMessages, activeSharedKey]);
+
   const searchTmdUsers = useCallback(
     async (query: string) => {
       if (!myUserId) return;
+      const trimmed = query.trim();
+      if (!trimmed) {
+        setSearchResults([]);
+        return;
+      }
       setSearchLoading(true);
-      const res = await chatService.searchUsers(query, myUserId);
+      const res = await chatService.searchUsers(trimmed, myUserId);
       if (res.missingTables) {
         setNeedsDatabaseSetup(true);
         setSearchResults([]);
@@ -225,46 +305,113 @@ export function useChat(
     [myUserId]
   );
 
-  const openConversationWithUser = useCallback(
+  const sendChatRequest = useCallback(
     async (peer: ChatProfile) => {
       if (!myUserId) return null;
       setChatError(null);
-      const res = await chatService.getOrCreateConversation(myUserId, peer.user_id);
+      const res = await chatService.sendChatRequest(myUserId, peer.user_id);
+      if (res.needsUpgrade) {
+        setNeedsUpgradeMigration(true);
+      }
       if (res.error || !res.conversation) {
-        setChatError(res.error || 'Could not start conversation');
+        setChatError(res.error || 'Could not send chat request');
         return null;
       }
       const convId = res.conversation.id;
       setConversations((prev) => {
-        const exists = prev.some((c) => c.conversation.id === convId);
-        if (exists) return prev;
+        const idx = prev.findIndex((c) => c.conversation.id === convId);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = { ...updated[idx], conversation: res.conversation!, peer };
+          return updated;
+        }
         return [{ conversation: res.conversation!, peer, unreadCount: 0 }, ...prev];
       });
       setActiveConversationId(convId);
-      await refreshMessages(convId, false);
+      if (res.conversation.status === 'accepted') {
+        await refreshMessages(convId, false);
+      } else {
+        setRawMessages([]);
+      }
       return convId;
     },
     [myUserId, refreshMessages]
   );
 
+  const acceptChatRequest = useCallback(
+    async (conversationId: string) => {
+      setChatError(null);
+      const res = await chatService.updateConversationStatus(conversationId, 'accepted');
+      if (res.error) {
+        setChatError(res.error);
+        return false;
+      }
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.conversation.id === conversationId
+            ? { ...c, conversation: { ...c.conversation, status: 'accepted' } }
+            : c
+        )
+      );
+      setActiveConversationId(conversationId);
+      await refreshMessages(conversationId, false);
+      return true;
+    },
+    [refreshMessages]
+  );
+
+  const declineChatRequest = useCallback(
+    async (conversationId: string) => {
+      setChatError(null);
+      const res = await chatService.updateConversationStatus(conversationId, 'declined');
+      if (res.error) {
+        setChatError(res.error);
+        return false;
+      }
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.conversation.id === conversationId
+            ? { ...c, conversation: { ...c.conversation, status: 'declined' } }
+            : c
+        )
+      );
+      return true;
+    },
+    []
+  );
+
   const sendMessage = useCallback(
     async (text: string) => {
       if (!myUserId || !activeConversationId || !text.trim()) return false;
+      if (!activeEnriched || activeEnriched.conversation.status !== 'accepted') {
+        setChatError('Chat request must be accepted before sending encrypted messages.');
+        return false;
+      }
+      if (!activeSharedKey) {
+        setChatError(
+          'Waiting for End-to-End Encryption key exchange with recipient (ask them to open Track My Day once after update).'
+        );
+        return false;
+      }
+
       setSending(true);
       setChatError(null);
       const senderName = activeUserProfile.name || userProfile?.name || 'TMD User';
+      const encryptedBody = encryptChatMessage(activeSharedKey, text.trim());
+
       const res = await chatService.sendMessage({
         conversationId: activeConversationId,
         senderId: myUserId,
         senderName,
-        body: text,
+        encryptedBody,
+        isEncrypted: true,
       });
       setSending(false);
       if (res.error || !res.message) {
         setChatError(res.error || 'Failed to send message');
         return false;
       }
-      setMessages((prev) => {
+      setRawMessages((prev) => {
         if (prev.some((m) => m.id === res.message!.id)) return prev;
         return [...prev, res.message!];
       });
@@ -276,7 +423,7 @@ export function useChat(
                   ...c,
                   conversation: {
                     ...c.conversation,
-                    last_message_text: res.message!.body.slice(0, 140),
+                    last_message_text: 'Encrypted message',
                     last_message_at: res.message!.created_at,
                   },
                 }
@@ -290,7 +437,14 @@ export function useChat(
       );
       return true;
     },
-    [myUserId, activeConversationId, activeUserProfile.name, userProfile?.name]
+    [
+      myUserId,
+      activeConversationId,
+      activeEnriched,
+      activeSharedKey,
+      activeUserProfile.name,
+      userProfile?.name,
+    ]
   );
 
   const toggleBlockActiveConversation = useCallback(
@@ -323,7 +477,7 @@ export function useChat(
       setConversations((prev) => prev.filter((c) => c.conversation.id !== conversationId));
       if (activeConversationId === conversationId) {
         setActiveConversationId(null);
-        setMessages([]);
+        setRawMessages([]);
       }
     },
     [activeConversationId]
@@ -335,23 +489,39 @@ export function useChat(
       setChatError(res.error);
       return;
     }
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    setRawMessages((prev) => prev.filter((m) => m.id !== messageId));
   }, []);
 
+  const incomingRequestCount = useMemo(
+    () =>
+      conversations.filter(
+        (c) =>
+          c.conversation.status === 'pending' &&
+          c.conversation.initiated_by !== myUserId &&
+          !c.conversation.blocked_by
+      ).length,
+    [conversations, myUserId]
+  );
+
   const totalUnreadCount = useMemo(
-    () => conversations.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
-    [conversations]
+    () =>
+      conversations.reduce((sum, item) => sum + (item.unreadCount || 0), 0) +
+      incomingRequestCount,
+    [conversations, incomingRequestCount]
   );
 
   return {
     myUserId,
     myChatCode: myProfile?.chat_code || myChatCode,
+    myPublicKeyB64: myProfile?.e2ee_public_key || null,
     myProfile,
     needsDatabaseSetup,
+    needsUpgradeMigration,
     conversations,
     activeConversationId,
     setActiveConversationId,
     messages,
+    isActiveThreadE2EE: Boolean(activeSharedKey),
     searchResults,
     searchLoading,
     loadingConversations,
@@ -360,10 +530,13 @@ export function useChat(
     chatError,
     setChatError,
     onlineUserIds,
+    incomingRequestCount,
     totalUnreadCount,
     refreshConversations,
     searchTmdUsers,
-    openConversationWithUser,
+    sendChatRequest,
+    acceptChatRequest,
+    declineChatRequest,
     sendMessage,
     toggleBlockActiveConversation,
     deleteConversation,

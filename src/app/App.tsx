@@ -3276,6 +3276,9 @@ export default function App() {
           myChatCode={chat.myChatCode}
           myDisplayName={activeUserProfile.name}
           needsDatabaseSetup={chat.needsDatabaseSetup}
+          needsUpgradeMigration={chat.needsUpgradeMigration}
+          isActiveThreadE2EE={chat.isActiveThreadE2EE}
+          incomingRequestCount={chat.incomingRequestCount}
           conversations={chat.conversations}
           activeConversationId={chat.activeConversationId}
           onSelectConversation={chat.setActiveConversationId}
@@ -3290,7 +3293,9 @@ export default function App() {
           onlineUserIds={chat.onlineUserIds}
           onRefresh={() => chat.refreshConversations(false)}
           onSearchUsers={chat.searchTmdUsers}
-          onOpenConversationWithUser={chat.openConversationWithUser}
+          onSendChatRequest={chat.sendChatRequest}
+          onAcceptChatRequest={chat.acceptChatRequest}
+          onDeclineChatRequest={chat.declineChatRequest}
           onSendMessage={chat.sendMessage}
           onToggleBlock={chat.toggleBlockActiveConversation}
           onDeleteConversation={chat.deleteConversation}

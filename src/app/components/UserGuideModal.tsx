@@ -124,33 +124,33 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'chat',
     shortTitle: 'User Chat',
-    title: 'Cross-Account TMD User Chat & Directory',
-    shortDesc: 'Message any Track My Day account (Main Admin or Sub-Admin) directly using their Email, Name, Username, or TMD-XXXX Chat ID.',
-    badge: 'Real-Time Messaging',
+    title: 'Cross-Account E2EE TMD User Chat (Request & Accept)',
+    shortDesc: 'Send a Chat Request across Track My Day accounts; once accepted, exchange X25519 keys for End-to-End Encrypted messaging.',
+    badge: 'E2EE Messaging',
     icon: MessageSquareText,
     color: 'from-violet-600 to-indigo-600',
     highlights: [
-      'Chat Icon Beside Avatar: Tap the Chat box icon next to your top-right avatar anytime; a red unread badge notifies you of new incoming messages.',
-      'Across Separate TMD Accounts: Works between any two TMD accounts — not limited to one household — via a shared Chat Directory & TMD-XXXX Chat ID.',
-      'Realtime Sync, Presence & Read Receipts: Instant message updates, green online status dots, and double-check read indicators (✓✓).',
-      'Privacy & Safety Controls: Built-in Info (i) connection bar, Block / Unblock toggle, and message or full conversation delete.',
+      'Request & Accept Consent Gate: Searching under Find lets you send a Chat Request — nobody can message you until you tap Accept.',
+      'End-to-End Encrypted (X25519 + HMAC-SHA256): Messages are encrypted inside your browser before sync so the server only stores ciphertext.',
+      'Privacy Search & Masked Directory: Users only appear when searched by 2+ characters (Email, Name, Username, or TMD-XXXX) with masked emails until accepted.',
+      'Realtime Sync, Unread Badges & Safety: Instant updates, green online status dots, read receipts (✓✓), Info (i) guide, Block / Unblock, and delete controls.',
     ],
     steps: [
       {
-        title: '1. Find or Share Your Chat ID',
-        desc: 'Tap the Chat icon beside your avatar. Copy your personal TMD-XXXX Chat ID (or tap the Info (i) button in Chat) to share it with another TMD user.',
+        title: '1. Find a User & Send a Chat Request',
+        desc: 'Tap the Chat box icon beside your avatar, open Find, enter at least 2 characters of their Email, Username, Name, or TMD-XXXX Chat ID, and tap their card to send a Chat Request.',
       },
       {
-        title: '2. Message Any TMD User',
-        desc: 'Switch to Find Users or type their Email, Username, Name, or TMD-XXXX code in the search bar, click their card, and send a message.',
+        title: '2. Recipient Accepts Under Requests',
+        desc: 'The recipient sees an unread Request badge, opens Requests, and taps Accept & Unlock Chat (or Decline). No messages can be exchanged before acceptance.',
       },
       {
-        title: '3. Manage Threads & Setup',
-        desc: 'Tap Back on mobile to switch threads cleanly, use Block/Delete in any header if needed, or copy the one-time SQL script if chat tables have not been created yet.',
+        title: '3. Chat End-to-End Encrypted',
+        desc: 'Once accepted, both accounts verify the 🔒 Encrypted indicator and exchange X25519 keys automatically across desktop and mobile.',
       },
     ],
     proTips: [
-      'Ask the other person to sign into Track My Day at least once so their account profile appears in the TMD Directory.',
+      'Both accounts should open Track My Day once after updating so their X25519 public keys register automatically.',
     ],
   },
   {
