@@ -43,6 +43,7 @@ import {
   prepareChatImageFile,
   getMonthEndCountdownInfo,
   formatExpiryRemaining,
+  parseChatContent,
 } from '../utils/chatMediaAndExpiry';
 
 interface ChatBoxModalProps {
@@ -1179,7 +1180,9 @@ export default function ChatBoxModal({
                             const curDay = formatDateDivider(msg.created_at);
                             const prevDay = idx > 0 ? formatDateDivider(messages[idx - 1].created_at) : '';
                             const showDateChip = curDay && curDay !== prevDay;
-                            const content = msg.parsedContent;
+                            const content =
+                              msg.parsedContent ??
+                              (!msg.isLocked ? parseChatContent(msg.decryptedBody ?? msg.body) : undefined);
                             const vanishLabel = formatExpiryRemaining(msg.expires_at, msg.vanish_mode);
 
                             return (
