@@ -38,6 +38,7 @@ import {
   Menu,
   LayoutGrid,
   Compass,
+  ChevronLeft,
   ChevronRight,
   Home as HomeIcon,
   Palette,
@@ -2568,6 +2569,43 @@ export default function App() {
     [homePageCards, userProfile?.id]
   );
   const isReadOnly = userProfile?.accessLevel === 'view_only';
+  const navTabsScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
+
+  const updateNavTabScrollState = useCallback(() => {
+    const el = navTabsScrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollTabsLeft(el.scrollLeft > 4);
+    setCanScrollTabsRight(maxScroll - el.scrollLeft > 4);
+  }, []);
+
+  const scrollNavTabsBy = useCallback((delta: number) => {
+    const el = navTabsScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(updateNavTabScrollState);
+    window.addEventListener('resize', updateNavTabScrollState);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', updateNavTabScrollState);
+    };
+  }, [tabs, updateNavTabScrollState]);
+
+  useEffect(() => {
+    if (activeTab === 'home') return;
+    const container = navTabsScrollRef.current;
+    if (!container) return;
+    const activeBtn = container.querySelector<HTMLElement>(`[data-tab-id="${activeTab}"]`);
+    if (activeBtn) {
+      const targetLeft = activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    }
+  }, [activeTab]);
 
   // Ensure current active tab is permitted for user, otherwise return to Home
   useEffect(() => {
@@ -2866,27 +2904,58 @@ export default function App() {
 
             <div className="h-5 w-px bg-gray-200 dark:bg-gray-700 shrink-0 mx-0.5" />
 
-            {/* Horizontally Scrollable Page Tabs */}
-            <div className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5 flex-1 min-w-0">
-              {tabs
-                .filter((tab) => tab.id !== 'home')
-                .map((tab) => {
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap shrink-0 text-xs sm:text-sm cursor-pointer ${
-                        activeTab === tab.id
-                          ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold'
-                          : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
+            {/* Horizontally Scrollable Page Tabs with Visual Scroll Indicators */}
+            <div className="relative flex items-center flex-1 min-w-0">
+              {canScrollTabsLeft && (
+                <button
+                  type="button"
+                  onClick={() => scrollNavTabsBy(-160)}
+                  aria-label="Scroll components left"
+                  title="Previous tabs"
+                  className="shrink-0 mr-1 w-6 h-7 rounded-lg bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-xs hover:bg-indigo-100 dark:hover:bg-indigo-900/80 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              <div
+                ref={navTabsScrollRef}
+                onScroll={updateNavTabScrollState}
+                className="flex gap-1 overflow-x-auto no-scrollbar touch-scroll py-0.5 flex-1 min-w-0"
+              >
+                {tabs
+                  .filter((tab) => tab.id !== 'home')
+                  .map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        data-tab-id={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 border-b-2 transition-colors whitespace-nowrap shrink-0 text-xs sm:text-sm cursor-pointer ${
+                          activeTab === tab.id
+                            ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 font-bold'
+                            : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {canScrollTabsRight && (
+                <button
+                  type="button"
+                  onClick={() => scrollNavTabsBy(160)}
+                  aria-label="Scroll components right"
+                  title="More tabs"
+                  className="shrink-0 ml-1 w-6 h-7 rounded-lg bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-xs hover:bg-indigo-100 dark:hover:bg-indigo-900/80 transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         </nav>

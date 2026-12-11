@@ -863,9 +863,9 @@ export default function Home({
           </div>
         )}
 
-        {/* Innovative Floating Circular Quick-Jump Bar (Drag on Laptop OR Long-Press / Reorder on Mobile & Laptop) */}
+        {/* Responsive Multi-Row Circular Quick-Jump Grid (shows all components cleanly on mobile & laptop) */}
         <div
-          className={`flex items-center gap-3 overflow-x-auto no-scrollbar touch-scroll py-2 px-1 transition-colors rounded-2xl ${
+          className={`grid grid-cols-4 gap-x-2 gap-y-3.5 sm:flex sm:flex-wrap sm:items-start sm:gap-5 py-2.5 px-1.5 transition-colors rounded-2xl ${
             reorderMode
               ? 'bg-indigo-50/70 dark:bg-indigo-950/30 ring-1 ring-indigo-200 dark:ring-indigo-800/70'
               : ''
@@ -937,7 +937,7 @@ export default function Home({
                 onMouseUp={endLongPress}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={() => handleOrbClick(page.id)}
-                className={`group flex flex-col items-center gap-1.5 flex-shrink-0 select-none transition-all duration-150 ${
+                className={`group flex flex-col items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[64px] select-none transition-all duration-150 ${
                   isDragSource
                     ? 'opacity-50 scale-95 cursor-grabbing'
                     : isSelectedForSwap
@@ -963,7 +963,7 @@ export default function Home({
                 >
                   <Icon className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
                 </div>
-                <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors text-center truncate max-w-full">
                   {page.label}
                 </span>
               </button>
