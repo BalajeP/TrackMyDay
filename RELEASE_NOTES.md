@@ -1,13 +1,20 @@
 # Track My Day — Release Document
 
 ## Version 11.0.0 (2026-12-11)
-**Release Title:** Cross-Account User Chat, Quick Hub, App Update Center & Major UX Upgrade
+**Release Title:** E2EE Cross-Account Chat, Media & Vanish Timers, Signup OTP, Quick Hub & App Update Center
 
 ### New Features
-- **Cross-Account TMD User Chat** (`src/app/components/ChatBoxModal.tsx`, `src/app/hooks/useChat.ts`, `src/app/services/chatService.ts`, `supabase/migrations/006_create_tmd_chat_tables.sql`)
-  - Added a **Chat** box button (with live unread badge) directly beside the user avatar in the top header.
-  - Registers every signed-in Main Admin and Sub-Admin in `tmd_chat_profiles` with a shareable **Chat ID** (`TMD-XXXX`), email, username, display name, and avatar.
-  - Supports searching TMD accounts across separate tenants, starting 1-to-1 conversations, Supabase Realtime message sync + Presence online indicators, read receipts (`✓✓`), block/unblock controls, message/thread deletion, Info (`i`) guide, and 1-click SQL setup helper.
+- **Cross-Account E2EE TMD User Chat (Request & Accept)** (`src/app/components/ChatBoxModal.tsx`, `src/app/hooks/useChat.ts`, `src/app/services/chatService.ts`, `src/app/utils/e2eeCrypto.ts`, `supabase/migrations/006_create_tmd_chat_tables.sql`, `007_chat_requests_and_e2ee.sql`)
+  - Added a **Chat** box icon (with live unread + incoming request badge) directly beside the user avatar in the top header.
+  - Registers every signed-in Main Admin and Sub-Admin in `tmd_chat_profiles` with a shareable **Chat ID** (`TMD-XXXX`) and **X25519 public key**.
+  - Enforces search privacy (2+ characters required, masked emails until connected) and **Request → Accept** consent before any messages can be sent.
+  - Encrypts messages in the browser using pure-TypeScript **X25519 + HMAC-SHA256** (`e2ee:v1:...`), synced via Supabase Realtime + Presence with read receipts (`✓✓`), block/unblock, and delete controls.
+- **Encrypted Chat Images, GIFs & Database Auto-Vanish Timers** (`src/app/utils/chatMediaAndExpiry.ts`, `supabase/migrations/008_chat_media_and_vanish.sql`)
+  - Supports sending compressed photos (`<= 880px`), animated `.gif` uploads, curated animated reaction stickers, and custom GIF URLs with fullscreen lightbox — all E2EE encrypted.
+  - Adds per-conversation disappearing timer options (**Month End** default, **1 Day**, **2 Days**, **1 Week**) with bubble countdown badges and a persistent **Month-End Auto-Vanish Reminder** banner.
+  - Database `purge_expired_chat_messages()` function (plus optional `pg_cron` schedule & automatic client-triggered purge) deletes expired and previous-month messages at every month end.
+- **6-Digit Email OTP Signup & Live Password Policy** (`api/forgot-password.ts`, `src/app/hooks/useAuth.ts`, `src/app/components/AuthPage.tsx`)
+  - Replaces email-link confirmation on **Create Account** with a 3-minute 6-digit verification code sent via SMTP / Resend, enforcing all 6 complexity rules from `passwordPolicy.ts` on both client and server before creating the verified Supabase Auth user.
 - **System / App Update Center & Live Release Notes** (`src/app/components/AppUpdateModal.tsx`, `src/app/hooks/useAppUpdate.ts`, `src/app/release-notes.json`, `vite.config.ts`)
   - Added **App Update** to both the top-right User Menu (with live **`New`** badge and avatar dot when an update is available) and **Settings → App Update**.
   - Serves `src/app/release-notes.json` dynamically as `/version.json` (`Cache-Control: no-store`) in dev and production builds (`dist/version.json`) so users see incoming release notes before updating and apply updates (clearing stale caches & triggering Service Worker `SKIP_WAITING`) in one tap.
@@ -52,7 +59,9 @@ Run all migrations in `supabase/migrations/` in numeric order when setting up a 
 3. `003_create_app_users_table.sql`
 4. `004_add_admin_id_to_app_users.sql`
 5. `005_secure_password_reset_otp.sql`
-6. `006_create_tmd_chat_tables.sql` *(Required for Cross-Account TMD User Chat)*
+6. `006_create_tmd_chat_tables.sql` *(Cross-Account TMD User Chat)*
+7. `007_chat_requests_and_e2ee.sql` *(Chat Request/Accept Consent + X25519 E2EE Keys)*
+8. `008_chat_media_and_vanish.sql` *(1d/2d/1w Vanish Timers & Month-End Database Purge)*
 
 ## Shipping Future App Updates
 1. Update `"currentVersion"` and prepend a new release entry to `src/app/release-notes.json`.

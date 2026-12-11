@@ -914,7 +914,7 @@ function SettingsModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[
                       { title: 'Home Hub, Grid & Reorder', icon: HomeIcon, desc: '4-col mobile orb grid, drag/long-press swap & live snapshots.', color: 'text-indigo-600' },
-                      { title: 'TMD Cross-Account Chat', icon: MessageSquareText, desc: 'Real-time user chat by email/TMD-ID with unread & online badges.', color: 'text-violet-500' },
+                      { title: 'TMD Cross-Account E2EE Chat', icon: MessageSquareText, desc: 'Request-approved E2EE chat with images, GIFs, 1d/2d/1w & month-end vanish.', color: 'text-violet-500' },
                       { title: 'Expenses, Purse & Auto-Save', icon: IndianRupee, desc: 'Upward triangle quick actions, Spent vs In Hand & Trip splits.', color: 'text-emerald-500' },
                       { title: 'Quick: Links & Table Notes', icon: Zap, desc: 'In-app link viewer & custom 2x2 / 3x3 key-value notes with copy.', color: 'text-sky-500' },
                       { title: 'Daily Activities & Habits', icon: Activity, desc: 'Mon-Sun checkmarks, streaks, and auto-saved completion bars.', color: 'text-indigo-500' },

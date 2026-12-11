@@ -5,18 +5,28 @@
     {
       "version": "11.0.0",
       "releasedAt": "2026-12-11",
-      "title": "Cross-Account User Chat, Quick Hub, App Update Center & Major UX Upgrade",
-      "summary": "Major v11.0.0 release introducing real-time Cross-Account TMD User Chat, the in-app System / App Update Center, Quick Hub (Links & Table Notes), custom App Base Color theming, staggered radial navigation, and full auto-save & mobile refinements.",
+      "title": "E2EE Cross-Account Chat, Media & Vanish Timers, Signup OTP, Quick Hub & App Update Center",
+      "summary": "Major v11.0.0 release introducing Request-Approved X25519 E2EE TMD User Chat (with encrypted Images, GIFs, 1d/2d/1w timers & automatic Month-End database purge), 6-Digit Email OTP Signup with password policy, System / App Update Center, Quick Hub, and mobile/desktop UX upgrades.",
       "changes": [
         {
           "type": "feature",
-          "title": "Cross-Account TMD User Chat",
-          "description": "Added a Chat box button beside the user avatar to discover and message any Track My Day account (Main Admin or Sub-Admin) by email, username, name, or TMD-XXXX Chat ID with live delivery, unread badges, online status, read receipts, block/unblock, and delete controls."
+          "title": "Cross-Account E2EE TMD User Chat (Request & Accept)",
+          "description": "Added a Chat box button beside your user avatar. Search any TMD account by email, username, name, or TMD-XXXX Chat ID (masked emails until accepted) to send a Chat Request; messaging unlocks only after the recipient accepts and exchanges X25519 keys for browser-side End-to-End Encryption."
+        },
+        {
+          "type": "feature",
+          "title": "Encrypted Chat Images, GIFs & Auto-Vanish Timers",
+          "description": "Send compressed photos or animated reaction GIFs/.gif files/URLs encrypted end-to-end inside chat. Choose disappearing timers (Month End default, 1 Day, 2 Days, or 1 Week) with bubble countdowns, automatic database purge at every Month End, and a persistent Month-End reminder banner."
+        },
+        {
+          "type": "feature",
+          "title": "6-Digit Email OTP Signup & Live Password Rules",
+          "description": "Replaced signup confirmation links with a 3-minute 6-digit email verification code via SMTP/Resend and added the live 6-rule password policy checklist directly on Create Account."
         },
         {
           "type": "feature",
           "title": "System / App Update Center & Live Release Notes",
-          "description": "Check for newly shipped updates directly from the User Menu or Settings -> App Update, inspect categorized What's New notes served live from /version.json, and install updates cleanly in one tap."
+          "description": "Check for newly shipped updates from the User Menu or Settings -> App Update, inspect categorized What's New notes served live from /version.json, and install updates in one tap."
         },
         {
           "type": "feature",
