@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
 import { createPortal } from 'react-dom';
-import { Check, Pencil, UtensilsCrossed, Plus, X, ChevronDown, ChevronLeft, ChevronRight, List, Trash2, Save, Search, FileText, Download } from 'lucide-react';
+import { Check, Pencil, UtensilsCrossed, Plus, X, ChevronDown, ChevronLeft, ChevronRight, List, Trash2, Save, Search, FileText, Download, MoreHorizontal } from 'lucide-react';
 import { format, startOfWeek, addDays, addWeeks, subWeeks, isToday } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -482,17 +482,46 @@ function MealCell({ entry, options, onAddOption, onDeleteOption, onChange }: {
   return (
     <div
       ref={cellRef}
-      onTouchStart={() => {
-        if (entry.planned) setTouchMenuOpen(true);
-      }}
       className="flex flex-col gap-1.5 p-2 min-w-[148px]"
     >
-      <MealDropdown
-        value={entry.planned} options={options} placeholder="— none —" status={entry.status}
-        onChange={(v) => onChange({ ...entry, planned: v, status: 'planned', actual: undefined })}
-        onAddOption={onAddOption}
-        onDeleteOption={onDeleteOption}
-      />
+      <div className="flex items-center gap-1.5">
+        <div className="flex-1 min-w-0">
+          <MealDropdown
+            value={entry.planned} options={options} placeholder="— none —" status={entry.status}
+            onChange={(v) => onChange({ ...entry, planned: v, status: 'planned', actual: undefined })}
+            onAddOption={onAddOption}
+            onDeleteOption={onDeleteOption}
+          />
+        </div>
+        {entry.planned && (
+          <button
+            type="button"
+            onClick={() => setTouchMenuOpen((v) => !v)}
+            aria-label="Choose meal status"
+            aria-expanded={touchMenuOpen}
+            title="Tap to set Cooked / Changed / Ate Out"
+            className={`sm:hidden w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+              entry.status === 'cooked'
+                ? 'bg-green-500 text-white border-green-600'
+                : entry.status === 'changed'
+                ? 'bg-orange-500 text-white border-orange-600'
+                : entry.status === 'ate-out'
+                ? 'bg-red-500 text-white border-red-600'
+                : 'bg-white/90 dark:bg-gray-800 text-gray-500 dark:text-gray-300 border-gray-300 dark:border-gray-700'
+            }`}
+          >
+            {entry.status === 'cooked' ? (
+              <Check className="w-3.5 h-3.5" />
+            ) : entry.status === 'changed' ? (
+              <Pencil className="w-3.5 h-3.5" />
+            ) : entry.status === 'ate-out' ? (
+              <UtensilsCrossed className="w-3.5 h-3.5" />
+            ) : (
+              <MoreHorizontal className="w-4 h-4" />
+            )}
+          </button>
+        )}
+      </div>
 
       {entry.planned && (
         <>
@@ -500,7 +529,7 @@ function MealCell({ entry, options, onAddOption, onDeleteOption, onChange }: {
             className={`flex items-center gap-1 transition-all duration-150 ${
               touchMenuOpen
                 ? 'opacity-100 max-h-10 mt-0.5 pointer-events-auto'
-                : 'opacity-0 max-h-0 overflow-hidden pointer-events-none group-hover/meal:opacity-100 group-hover/meal:max-h-10 group-hover/meal:mt-0.5 group-hover/meal:pointer-events-auto group-focus-within/meal:opacity-100 group-focus-within/meal:max-h-10 group-focus-within/meal:mt-0.5 group-focus-within/meal:pointer-events-auto'
+                : 'opacity-0 max-h-0 overflow-hidden pointer-events-none sm:group-hover/meal:opacity-100 sm:group-hover/meal:max-h-10 sm:group-hover/meal:mt-0.5 sm:group-hover/meal:pointer-events-auto sm:group-focus-within/meal:opacity-100 sm:group-focus-within/meal:max-h-10 sm:group-focus-within/meal:mt-0.5 sm:group-focus-within/meal:pointer-events-auto'
             }`}
           >
             <button title="Cooked as planned" onClick={() => setStatus('cooked')}
@@ -832,7 +861,7 @@ export default function MealSchedule({ activePerson, partner1Name, partner2Name,
           </span>
         </div>
         <span className="text-[11px] text-gray-400 dark:text-gray-500">
-          Hover or tap a meal box to update status
+          Hover meal (desktop) or tap status button (mobile)
         </span>
       </div>
 

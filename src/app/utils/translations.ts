@@ -26,6 +26,8 @@ export interface TranslationDictionary {
   plans: string;
   expenses: string;
   calendar: string;
+  links: string;
+  quick: string;
 
   // Calendar View
   calendarView: string;
@@ -100,6 +102,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     plans: 'Plans',
     expenses: 'Expenses',
     calendar: 'Calendar',
+    links: 'Links',
+    quick: 'Quick',
 
     calendarView: 'Calendar View',
     eventsListView: 'Events List View',
@@ -171,6 +175,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     plans: 'திட்டங்கள்',
     expenses: 'செலவுகள்',
     calendar: 'நாட்காட்டி',
+    links: 'இணைப்புகள்',
+    quick: 'விரைவு',
 
     calendarView: 'நாட்காட்டி பார்வை',
     eventsListView: 'நிகழ்வுகள் பட்டியல்',
@@ -242,6 +248,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     plans: 'योजनाएं',
     expenses: 'खर्च',
     calendar: 'कैलेंडर',
+    links: 'लिंक्स',
+    quick: 'क्विक',
 
     calendarView: 'कैलेंडर व्यू',
     eventsListView: 'इवेंट्स सूची',

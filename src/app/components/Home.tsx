@@ -8,6 +8,10 @@ import {
   Sparkles,
   ThumbsUp,
   ThumbsDown,
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Check,
 } from 'lucide-react';
 import { format, isToday, isYesterday } from 'date-fns';
 import { supabase } from '../../lib/supabaseClient';
@@ -20,7 +24,8 @@ export type NavigablePageId =
   | 'plans'
   | 'expenses'
   | 'calendar'
-  | 'tracking';
+  | 'tracking'
+  | 'quick';
 
 export interface HomePageCardInfo {
   id: NavigablePageId;
@@ -46,6 +51,7 @@ interface HomeProps {
   activePerson: 'partner1' | 'partner2' | 'both';
   pages: HomePageCardInfo[];
   onNavigate: (pageId: NavigablePageId) => void;
+  onReorderPages?: (draggedId: NavigablePageId, targetId: NavigablePageId) => void;
 }
 
 interface UserDataRow {
@@ -137,6 +143,13 @@ const PAGE_THEMES: Record<NavigablePageId, PageVisualTheme> = {
     border: 'border-teal-200/80 dark:border-teal-800/60 hover:border-teal-400 dark:hover:border-teal-600',
     pillBg: 'bg-teal-100/90 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300',
     glow: 'hover:shadow-teal-500/15',
+  },
+  quick: {
+    orbGradient: 'from-cyan-500 to-sky-600 shadow-cyan-500/35',
+    cardBg: 'from-cyan-50/90 via-white to-sky-50/70 dark:from-cyan-950/40 dark:via-gray-800 dark:to-sky-950/30',
+    border: 'border-cyan-200/80 dark:border-cyan-800/60 hover:border-cyan-400 dark:hover:border-cyan-600',
+    pillBg: 'bg-cyan-100/90 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300',
+    glow: 'hover:shadow-cyan-500/15',
   },
 };
 
@@ -407,6 +420,29 @@ function buildPageSummary(
     };
   }
 
+  if (pageId === 'quick') {
+    const linksRow = rowsByKey['saved_links'];
+    const notesRow = rowsByKey['saved_quick_notes'];
+    const linksList = Array.isArray(linksRow?.data_value)
+      ? (linksRow.data_value as { person?: string }[]).filter(
+          (l) => !l.person || l.person === activePerson
+        )
+      : [];
+    const notesList = Array.isArray(notesRow?.data_value)
+      ? (notesRow.data_value as { person?: string }[]).filter(
+          (n) => !n.person || n.person === activePerson
+        )
+      : [];
+    const latestTs = pickNewestTimestamp(linksRow?.updated_at, notesRow?.updated_at);
+    if (linksList.length === 0 && notesList.length === 0) {
+      return { summary: 'Save quick links & table notes', lastSavedAt: latestTs };
+    }
+    return {
+      summary: `${linksList.length} ${linksList.length === 1 ? 'link' : 'links'} • ${notesList.length} ${notesList.length === 1 ? 'note' : 'notes'}`,
+      lastSavedAt: latestTs,
+    };
+  }
+
   return { summary: 'Ready to view', lastSavedAt: null };
 }
 
@@ -416,6 +452,7 @@ export default function Home({
   activePerson,
   pages,
   onNavigate,
+  onReorderPages,
 }: HomeProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [summaries, setSummaries] = useState<Record<string, PageSavedSummary>>({});
@@ -423,6 +460,93 @@ export default function Home({
   const [showWelcomeInfo, setShowWelcomeInfo] = useState(false);
   const [loginQuote, setLoginQuote] = useState<string>(() => pickSessionQuote(userProfile?.id));
   const welcomeInfoRef = useRef<HTMLDivElement>(null);
+
+  // Cross-device reorder state (Desktop Drag & Drop + Mobile/Desktop Long-Press & Tap-to-Swap)
+  const [reorderMode, setReorderMode] = useState(false);
+  const [swapSelectedId, setSwapSelectedId] = useState<NavigablePageId | null>(null);
+  const [dragSourceId, setDragSourceId] = useState<NavigablePageId | null>(null);
+  const [dragOverId, setDragOverId] = useState<NavigablePageId | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+
+  const cancelLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => cancelLongPressTimer();
+  }, [cancelLongPressTimer]);
+
+  const startLongPress = (pageId: NavigablePageId, clientX: number, clientY: number) => {
+    if (!onReorderPages) return;
+    cancelLongPressTimer();
+    touchStartPosRef.current = { x: clientX, y: clientY };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      suppressNextClickRef.current = true;
+      setReorderMode(true);
+      setSwapSelectedId(pageId);
+      try {
+        navigator.vibrate?.(30);
+      } catch {
+        // Ignore unsupported vibration
+      }
+    }, 350);
+  };
+
+  const checkMoveCancelLongPress = (clientX: number, clientY: number) => {
+    const start = touchStartPosRef.current;
+    if (start && longPressTimerRef.current !== null) {
+      if (Math.hypot(clientX - start.x, clientY - start.y) > 14) {
+        cancelLongPressTimer();
+      }
+    }
+  };
+
+  const endLongPress = () => {
+    cancelLongPressTimer();
+    touchStartPosRef.current = null;
+    if (suppressNextClickRef.current) {
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 150);
+    }
+  };
+
+  const handleOrbClick = (pageId: NavigablePageId) => {
+    if (suppressNextClickRef.current) return;
+
+    if (!reorderMode) {
+      onNavigate(pageId);
+      return;
+    }
+
+    if (!swapSelectedId) {
+      setSwapSelectedId(pageId);
+      return;
+    }
+
+    if (swapSelectedId === pageId) {
+      setSwapSelectedId(null);
+      return;
+    }
+
+    onReorderPages?.(swapSelectedId, pageId);
+    setSwapSelectedId(null);
+  };
+
+  const nudgeSelectedOrb = (direction: -1 | 1) => {
+    if (!swapSelectedId || !onReorderPages) return;
+    const idx = pages.findIndex((p) => p.id === swapSelectedId);
+    const neighborIdx = idx + direction;
+    if (idx === -1 || neighborIdx < 0 || neighborIdx >= pages.length) return;
+    onReorderPages(swapSelectedId, pages[neighborIdx].id);
+  };
 
   useEffect(() => {
     setLoginQuote(pickSessionQuote(userProfile?.id));
@@ -656,41 +780,186 @@ export default function Home({
 
       {/* Quick View Section Header + Floating Colorful Page Orbs Strip */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">
               Quick View
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Live overview &amp; one-tap jump to any tracker
+              {reorderMode
+                ? swapSelectedId
+                  ? `Selected "${pages.find((p) => p.id === swapSelectedId)?.label}" — tap another icon to swap or use ← / →`
+                  : 'Tap an icon, then tap another to swap places (or drag on laptop)'
+                : 'Live overview • Drag or long-press icons to swap order'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={fetchLastSavedDetails}
-            disabled={loadingStats}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all shadow-xs cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {onReorderPages && pages.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReorderMode((v) => !v);
+                  setSwapSelectedId(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all shadow-xs cursor-pointer ${
+                  reorderMode
+                    ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750'
+                }`}
+              >
+                {reorderMode ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Done</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <span>Reorder</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={fetchLastSavedDetails}
+              disabled={loadingStats}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all shadow-xs cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
-        {/* Innovative Floating Circular Quick-Jump Bar */}
-        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar touch-scroll py-2 px-1">
+        {/* Selected Orb Quick Nudge Strip in Reorder Mode (Mobile & Laptop Friendly) */}
+        {reorderMode && swapSelectedId && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs">
+            <span className="font-semibold text-indigo-800 dark:text-indigo-200 truncate">
+              Moving: <strong>{pages.find((p) => p.id === swapSelectedId)?.label}</strong>
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => nudgeSelectedOrb(-1)}
+                disabled={pages.findIndex((p) => p.id === swapSelectedId) <= 0}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                title="Move left"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Left</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => nudgeSelectedOrb(1)}
+                disabled={pages.findIndex((p) => p.id === swapSelectedId) >= pages.length - 1}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                title="Move right"
+              >
+                <span>Right</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Innovative Floating Circular Quick-Jump Bar (Drag on Laptop OR Long-Press / Reorder on Mobile & Laptop) */}
+        <div
+          className={`flex items-center gap-3 overflow-x-auto no-scrollbar touch-scroll py-2 px-1 transition-colors rounded-2xl ${
+            reorderMode
+              ? 'bg-indigo-50/70 dark:bg-indigo-950/30 ring-1 ring-indigo-200 dark:ring-indigo-800/70'
+              : ''
+          }`}
+        >
           {pages.map((page) => {
             const Icon = page.icon;
-            const theme = PAGE_THEMES[page.id];
+            const theme = PAGE_THEMES[page.id] || PAGE_THEMES.quick;
+            const isSelectedForSwap = swapSelectedId === page.id;
+            const isDragTarget = dragOverId === page.id && dragSourceId !== page.id;
+            const isDragSource = dragSourceId === page.id;
             return (
               <button
                 key={`orb-${page.id}`}
+                data-orb-id={page.id}
                 type="button"
-                onClick={() => onNavigate(page.id)}
-                className="group flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer"
-                title={`Open ${page.label}`}
+                draggable={Boolean(onReorderPages)}
+                onDragStart={(e) => {
+                  if (!onReorderPages) return;
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', page.id);
+                  setDragSourceId(page.id);
+                  cancelLongPressTimer();
+                }}
+                onDragOver={(e) => {
+                  if (!onReorderPages || !dragSourceId || dragSourceId === page.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  setDragOverId(page.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === page.id) setDragOverId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const source = dragSourceId || (e.dataTransfer.getData('text/plain') as NavigablePageId);
+                  if (source && source !== page.id) {
+                    onReorderPages?.(source, page.id);
+                  }
+                  setDragSourceId(null);
+                  setDragOverId(null);
+                }}
+                onDragEnd={() => {
+                  setDragSourceId(null);
+                  setDragOverId(null);
+                }}
+                onTouchStart={(e) => {
+                  if (e.touches.length === 1) {
+                    startLongPress(page.id, e.touches[0].clientX, e.touches[0].clientY);
+                  }
+                }}
+                onTouchMove={(e) => {
+                  if (e.touches.length === 1) {
+                    checkMoveCancelLongPress(e.touches[0].clientX, e.touches[0].clientY);
+                  }
+                }}
+                onTouchEnd={endLongPress}
+                onTouchCancel={endLongPress}
+                onMouseDown={(e) => {
+                  if (e.button === 0 && !reorderMode) {
+                    startLongPress(page.id, e.clientX, e.clientY);
+                  }
+                }}
+                onMouseMove={(e) => {
+                  if (!dragSourceId) {
+                    checkMoveCancelLongPress(e.clientX, e.clientY);
+                  }
+                }}
+                onMouseUp={endLongPress}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => handleOrbClick(page.id)}
+                className={`group flex flex-col items-center gap-1.5 flex-shrink-0 select-none transition-all duration-150 ${
+                  isDragSource
+                    ? 'opacity-50 scale-95 cursor-grabbing'
+                    : isSelectedForSwap
+                    ? 'scale-110 -translate-y-1 z-10 cursor-pointer'
+                    : isDragTarget
+                    ? 'scale-110 cursor-grab'
+                    : reorderMode
+                    ? 'cursor-pointer'
+                    : 'cursor-grab active:cursor-grabbing'
+                }`}
+                title={`Open ${page.label} (drag or long-press to swap)`}
               >
                 <div
-                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br ${theme.orbGradient} text-white flex items-center justify-center shadow-lg ring-4 ring-white dark:ring-gray-900 group-hover:-translate-y-1.5 group-hover:scale-110 transition-all duration-200`}
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br ${theme.orbGradient} text-white flex items-center justify-center shadow-lg transition-all duration-200 ${
+                    isSelectedForSwap
+                      ? 'ring-4 ring-indigo-500 dark:ring-indigo-400 shadow-2xl'
+                      : isDragTarget
+                      ? 'ring-4 ring-amber-400 shadow-xl'
+                      : reorderMode
+                      ? 'ring-2 ring-dashed ring-indigo-400 dark:ring-indigo-500'
+                      : 'ring-4 ring-white dark:ring-gray-900 group-hover:-translate-y-1.5 group-hover:scale-110'
+                  }`}
                 >
                   <Icon className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
                 </div>
@@ -707,7 +976,7 @@ export default function Home({
           {pages.map((page) => {
             const Icon = page.icon;
             const info = summaries[page.id];
-            const theme = PAGE_THEMES[page.id];
+            const theme = PAGE_THEMES[page.id] || PAGE_THEMES.quick;
 
             return (
               <button

@@ -11,7 +11,7 @@ import {
 
 export type { AppUserProfile, AppUserRecord };
 
-const ALL_COMPONENTS = ['activities', 'tracking', 'meals', 'workout', 'expenses', 'calendar'];
+const ALL_COMPONENTS = ['activities', 'tracking', 'meals', 'workout', 'plans', 'expenses', 'calendar', 'quick'];
 const MAIN_ADMIN_EMAILS = ['slbbalaje@gmail.com', 'slbbalaji@gmail.com'];
 const MAX_CONCURRENT_USERS = 20;
 

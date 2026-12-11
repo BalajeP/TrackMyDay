@@ -45,6 +45,9 @@ import {
   WifiOff,
   Wifi,
   RefreshCw,
+  MessageSquareText,
+  Zap,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import Home, { HomePageCardInfo } from './components/Home';
@@ -55,6 +58,7 @@ import Plans from './components/Plans';
 import Expenditure from './components/Expenditure';
 import CalendarView from './components/CalendarView';
 import Tracking from './components/Tracking';
+import Quick from './components/Quick';
 import AuthPage from './components/AuthPage';
 import OtpPasswordResetFlow from './components/OtpPasswordResetFlow';
 import PWAWrapper from './components/PWAWrapper';
@@ -76,7 +80,7 @@ import { useNetworkStatus, triggerManualSyncRetry } from './utils/networkStatus'
 import { supabase } from '../lib/supabaseClient';
 import { APP_VERSION, APP_RELEASE_NAME } from './version';
 
-type Tab = 'home' | 'activities' | 'meals' | 'workout' | 'plans' | 'expenses' | 'calendar' | 'tracking';
+type Tab = 'home' | 'activities' | 'meals' | 'workout' | 'plans' | 'expenses' | 'calendar' | 'tracking' | 'quick';
 type Person = 'partner1' | 'partner2' | 'both';
 type AvatarType = 'letter' | 'emoji' | 'photo';
 type ThemeMode = 'light' | 'dark';
@@ -138,6 +142,7 @@ const COMPONENT_OPTIONS: { id: Tab; label: string }[] = [
   { id: 'workout', label: 'Workout Schedule' },
   { id: 'plans', label: 'Plans & Goals' },
   { id: 'calendar', label: 'Calendar View' },
+  { id: 'quick', label: 'Quick (Links & Notes)' },
 ];
 
 // ── Avatar display ────────────────────────────────────────────────────────────
@@ -1681,6 +1686,7 @@ function FloatingSemiCircleMenu({
   tabs,
   activeTab,
   onSelectTab,
+  onReorderPages,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -1688,25 +1694,108 @@ function FloatingSemiCircleMenu({
   tabs: PageNavItem[];
   activeTab: Tab;
   onSelectTab: (t: Tab) => void;
+  onReorderPages?: (draggedId: Tab, targetId: Tab) => void;
 }) {
+  const [reorderMode, setReorderMode] = useState(false);
+  const [swapSelectedId, setSwapSelectedId] = useState<Tab | null>(null);
+  const [dragSourceId, setDragSourceId] = useState<Tab | null>(null);
+  const [dragOverId, setDragOverId] = useState<Tab | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+
+  const cancelLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      cancelLongPressTimer();
+      setReorderMode(false);
+      setSwapSelectedId(null);
+      setDragSourceId(null);
+      setDragOverId(null);
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (reorderMode) {
+          setReorderMode(false);
+          setSwapSelectedId(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      cancelLongPressTimer();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, reorderMode, onClose, cancelLongPressTimer]);
 
   if (!isOpen || !anchorOrigin) return null;
 
-  const { x: cx, y: cy } = anchorOrigin;
-  // Radius adapting gracefully to mobile viewports
-  const R = typeof window !== 'undefined' && window.innerWidth < 400 ? 120 : 132;
+  const startLongPress = (tabId: Tab, clientX: number, clientY: number) => {
+    if (!onReorderPages || tabId === 'home') return;
+    cancelLongPressTimer();
+    touchStartPosRef.current = { x: clientX, y: clientY };
 
-  // Fan out semi-circle from top-right (-34deg) to straight down (+94deg)
-  const startAngle = -34;
-  const endAngle = 94;
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      suppressNextClickRef.current = true;
+      setReorderMode(true);
+      setSwapSelectedId(tabId);
+      try {
+        navigator.vibrate?.(30);
+      } catch {
+        // Ignore unsupported vibration
+      }
+    }, 350);
+  };
+
+  const checkMoveCancelLongPress = (clientX: number, clientY: number) => {
+    const start = touchStartPosRef.current;
+    if (start && longPressTimerRef.current !== null) {
+      if (Math.hypot(clientX - start.x, clientY - start.y) > 14) {
+        cancelLongPressTimer();
+      }
+    }
+  };
+
+  const endLongPress = () => {
+    cancelLongPressTimer();
+    touchStartPosRef.current = null;
+    if (suppressNextClickRef.current) {
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 150);
+    }
+  };
+
+  const { x: cx, y: cy } = anchorOrigin;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+
+  // Fan out semi-circle from -18deg (upper right) down to +102deg (bottom-left/down)
+  // and adaptively extend radius R so adjacent circular icons never overlap.
+  const startAngle = -18;
+  const endAngle = 102;
+  const stepRad =
+    tabs.length > 1
+      ? ((endAngle - startAngle) * Math.PI) / 180 / (tabs.length - 1)
+      : 0;
+  const desiredSpacing = vw < 420 ? 54 : 62;
+  const minNonOverlapR =
+    stepRad > 0 ? desiredSpacing / (2 * Math.sin(stepRad / 2)) : 145;
+  const maxSafeR = Math.max(135, Math.min(vw - cx - 32, vh - cy - 42));
+  const R = Math.max(
+    145,
+    Math.min(Math.round(minNonOverlapR), maxSafeR, vw < 420 ? 230 : 255)
+  );
 
   const items = tabs.map((tab, idx) => {
     const angleDeg =
@@ -1714,10 +1803,38 @@ function FloatingSemiCircleMenu({
         ? startAngle + (idx * (endAngle - startAngle)) / (tabs.length - 1)
         : 0;
     const rad = (angleDeg * Math.PI) / 180;
-    const x = cx + R * Math.cos(rad);
-    const y = cy + R * Math.sin(rad);
+    const rawX = cx + R * Math.cos(rad);
+    const rawY = cy + R * Math.sin(rad);
+    const x = Math.min(vw - 28, Math.max(28, rawX));
+    const y = Math.min(vh - 28, Math.max(28, rawY));
     return { tab, x, y, angleDeg };
   });
+
+  const handleRadialButtonClick = (e: React.MouseEvent, tabId: Tab) => {
+    e.stopPropagation();
+    if (suppressNextClickRef.current) return;
+
+    if (!reorderMode) {
+      onSelectTab(tabId);
+      onClose();
+      return;
+    }
+
+    if (tabId === 'home') return;
+
+    if (!swapSelectedId) {
+      setSwapSelectedId(tabId);
+      return;
+    }
+
+    if (swapSelectedId === tabId) {
+      setSwapSelectedId(null);
+      return;
+    }
+
+    onReorderPages?.(swapSelectedId, tabId);
+    setSwapSelectedId(null);
+  };
 
   return (
     <div className="fixed inset-0 z-[55] overflow-hidden">
@@ -1726,6 +1843,46 @@ function FloatingSemiCircleMenu({
         className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in"
         onClick={onClose}
       />
+
+      {/* Top Reorder / Swap Control Pill inside Radial Overlay */}
+      {onReorderPages && tabs.length > 2 && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[59] flex items-center gap-2 px-3.5 py-2 rounded-full bg-gray-900/90 dark:bg-gray-800/95 text-white text-xs shadow-2xl border border-white/15 backdrop-blur-md max-w-[92vw]"
+        >
+          <span className="truncate font-medium">
+            {reorderMode
+              ? swapSelectedId
+                ? `Selected "${tabs.find((t) => t.id === swapSelectedId)?.label}" — tap another icon to swap`
+                : 'Tap two icons to swap order (Home is fixed)'
+              : 'Drag or long-press icons to reorder'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setReorderMode((v) => !v);
+              setSwapSelectedId(null);
+            }}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
+              reorderMode
+                ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
+                : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+            }`}
+          >
+            {reorderMode ? (
+              <>
+                <Check className="w-3 h-3" />
+                <span>Done</span>
+              </>
+            ) : (
+              <>
+                <ArrowLeftRight className="w-3 h-3" />
+                <span>Reorder</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Spoke lines connecting central menu button to floating circle icons */}
       <svg className="fixed inset-0 pointer-events-none z-[56] w-full h-full overflow-visible">
@@ -1759,25 +1916,95 @@ function FloatingSemiCircleMenu({
       {items.map((it, idx) => {
         const Icon = it.tab.icon;
         const isActive = activeTab === it.tab.id;
+        const isFixedHome = it.tab.id === 'home';
+        const canReorder = !isFixedHome && Boolean(onReorderPages);
+        const isSwapSelected = swapSelectedId === it.tab.id;
+        const isDragTarget = dragOverId === it.tab.id && dragSourceId !== it.tab.id;
+        const isDragSource = dragSourceId === it.tab.id;
+
         return (
           <button
             key={it.tab.id}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectTab(it.tab.id);
-              onClose();
+            draggable={canReorder}
+            onDragStart={(e) => {
+              if (!canReorder) {
+                e.preventDefault();
+                return;
+              }
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', it.tab.id);
+              setDragSourceId(it.tab.id);
+              cancelLongPressTimer();
             }}
-            className={`fixed -translate-x-1/2 -translate-y-1/2 z-[57] w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer group shadow-xl active:scale-95 animate-in zoom-in-50 duration-200 ${
-              isActive
-                ? `${it.tab.activeBg} ring-4 ring-indigo-400/80 dark:ring-indigo-500/80 shadow-indigo-500/50 scale-110`
-                : `${it.tab.bgClass} border-2 hover:scale-115 shadow-md`
+            onDragOver={(e) => {
+              if (!canReorder || !dragSourceId || dragSourceId === it.tab.id) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              setDragOverId(it.tab.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverId === it.tab.id) setDragOverId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (!canReorder) return;
+              const source = dragSourceId || (e.dataTransfer.getData('text/plain') as Tab);
+              if (source && source !== 'home' && source !== it.tab.id) {
+                onReorderPages?.(source, it.tab.id);
+              }
+              setDragSourceId(null);
+              setDragOverId(null);
+            }}
+            onDragEnd={() => {
+              setDragSourceId(null);
+              setDragOverId(null);
+            }}
+            onTouchStart={(e) => {
+              if (e.touches.length === 1) {
+                startLongPress(it.tab.id, e.touches[0].clientX, e.touches[0].clientY);
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches.length === 1) {
+                checkMoveCancelLongPress(e.touches[0].clientX, e.touches[0].clientY);
+              }
+            }}
+            onTouchEnd={endLongPress}
+            onTouchCancel={endLongPress}
+            onMouseDown={(e) => {
+              if (e.button === 0 && !reorderMode) {
+                startLongPress(it.tab.id, e.clientX, e.clientY);
+              }
+            }}
+            onMouseMove={(e) => {
+              if (!dragSourceId) {
+                checkMoveCancelLongPress(e.clientX, e.clientY);
+              }
+            }}
+            onMouseUp={endLongPress}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={(e) => handleRadialButtonClick(e, it.tab.id)}
+            className={`fixed -translate-x-1/2 -translate-y-1/2 z-[57] w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center select-none transition-all duration-200 group shadow-xl active:scale-95 animate-in zoom-in-50 duration-200 ${
+              isDragSource
+                ? 'opacity-50 scale-95 cursor-grabbing'
+                : isSwapSelected
+                ? `${it.tab.activeBg} ring-4 ring-amber-400 scale-115 z-[59] cursor-pointer`
+                : isDragTarget
+                ? `${it.tab.bgClass} border-2 ring-4 ring-amber-400 scale-115 cursor-grab`
+                : reorderMode && isFixedHome
+                ? `${it.tab.bgClass} border-2 opacity-45 cursor-not-allowed`
+                : reorderMode
+                ? `${it.tab.bgClass} border-2 ring-2 ring-dashed ring-indigo-400 cursor-pointer`
+                : isActive
+                ? `${it.tab.activeBg} ring-4 ring-indigo-400/80 dark:ring-indigo-500/80 shadow-indigo-500/50 scale-110 cursor-pointer`
+                : `${it.tab.bgClass} border-2 hover:scale-115 shadow-md ${canReorder ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`
             }`}
             style={{
               left: `${it.x}px`,
               top: `${it.y}px`,
               animationDelay: `${idx * 25}ms`,
             }}
-            title={it.tab.label}
+            title={isFixedHome ? 'Home (pinned first)' : `${it.tab.label} (drag or long-press to swap)`}
             aria-label={it.tab.label}
           >
             <Icon className="w-5 h-5 stroke-[2.2] group-hover:scale-110 transition-transform" />
@@ -1785,7 +2012,9 @@ function FloatingSemiCircleMenu({
             {/* Floating label pill */}
             <span
               className={`absolute left-full ml-2 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shadow-md pointer-events-none transition-all duration-150 backdrop-blur-xs ${
-                isActive
+                isSwapSelected
+                  ? 'bg-amber-500 text-white opacity-100'
+                  : isActive && !reorderMode
                   ? 'bg-indigo-600 text-white opacity-100'
                   : 'bg-gray-900/90 dark:bg-gray-800 text-white opacity-0 group-hover:opacity-100'
               }`}
@@ -1898,6 +2127,46 @@ export default function App() {
   const [lang, setLang] = useState<Language>(() => {
     return (localStorage.getItem('tmd_language') as Language) || 'en';
   });
+
+  // User-preferred component order (excluding pinned 'home')
+  const [componentOrder, setComponentOrder] = useState<Tab[]>(() => {
+    try {
+      const saved = localStorage.getItem('tmd_component_order');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is Tab => typeof id === 'string' && id !== 'home');
+        }
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    return [];
+  });
+
+  // Sync component order from Supabase per user on sign-in
+  useEffect(() => {
+    if (!userProfile?.id) return;
+    supabase
+      .from('user_data')
+      .select('data_value')
+      .eq('user_id', userProfile.id)
+      .eq('data_key', 'app_component_order')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data?.data_value && Array.isArray((data.data_value as { order?: unknown }).order)) {
+          const remoteOrder = ((data.data_value as { order: unknown[] }).order).filter(
+            (id): id is Tab => typeof id === 'string' && id !== 'home'
+          );
+          setComponentOrder(remoteOrder);
+          try {
+            localStorage.setItem('tmd_component_order', JSON.stringify(remoteOrder));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      });
+  }, [userProfile?.id]);
 
   useEffect(() => {
     localStorage.setItem('tmd_theme', theme);
@@ -2217,21 +2486,86 @@ export default function App() {
       bgClass: 'bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400 border-teal-200 dark:border-teal-800',
       activeBg: 'bg-teal-600 text-white',
     },
+    {
+      id: 'quick' as Tab,
+      label: t('quick', lang),
+      icon: Zap,
+      desc: lang === 'ta' ? 'விரைவு இணைப்புகள் & அட்டவணை குறிப்புகள்' : lang === 'hi' ? 'त्वरित लिंक और तालिका नोट्स' : 'Quick links & editable table notes',
+      color: 'cyan',
+      bgClass: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400 border-cyan-200 dark:border-cyan-800',
+      activeBg: 'bg-cyan-600 text-white',
+    },
   ], [lang]);
 
   // Component access control filtering for sub-users (Home is always accessible as first page)
-  const allowedComponents = userProfile?.allowedComponents || ['expenses', 'activities', 'tracking', 'meals', 'workout', 'plans', 'calendar'];
+  const baseAllowed = userProfile?.allowedComponents || ['expenses', 'activities', 'tracking', 'meals', 'workout', 'plans', 'calendar', 'quick'];
+  const allowedComponents = userProfile?.isMainAdmin
+    ? Array.from(new Set([...baseAllowed, 'quick']))
+    : baseAllowed.map((c) => ((c as string) === 'links' ? 'quick' : c));
   const allowedTripIds = userProfile?.allowedTripIds || ['*'];
-  const tabs = useMemo(
-    () => allTabs.filter((tab) => tab.id === 'home' || allowedComponents.includes(tab.id)),
-    [allTabs, allowedComponents]
-  );
+  const tabs = useMemo(() => {
+    const permitted = allTabs.filter((tab) => tab.id === 'home' || allowedComponents.includes(tab.id));
+    const homeTab = permitted.find((t) => t.id === 'home');
+    const others = permitted.filter((t) => t.id !== 'home');
+
+    if (componentOrder.length > 0) {
+      others.sort((a, b) => {
+        const idxA = componentOrder.indexOf(a.id);
+        const idxB = componentOrder.indexOf(b.id);
+        const rankA = idxA === -1 ? Number.MAX_SAFE_INTEGER : idxA;
+        const rankB = idxB === -1 ? Number.MAX_SAFE_INTEGER : idxB;
+        return rankA - rankB;
+      });
+    }
+
+    return homeTab ? [homeTab, ...others] : others;
+  }, [allTabs, allowedComponents, componentOrder]);
+
   const homePageCards = useMemo(
     () =>
       tabs.filter(
         (tab): tab is PageNavItem & { id: HomePageCardInfo['id'] } => tab.id !== 'home'
       ),
     [tabs]
+  );
+
+  const handleReorderComponents = useCallback(
+    (draggedId: Tab, targetId: Tab) => {
+      if (draggedId === 'home' || targetId === 'home' || draggedId === targetId) return;
+      const currentIds = homePageCards.map((c) => c.id as Tab);
+      const fromIdx = currentIds.indexOf(draggedId);
+      const toIdx = currentIds.indexOf(targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const updated = [...currentIds];
+      const temp = updated[fromIdx];
+      updated[fromIdx] = updated[toIdx];
+      updated[toIdx] = temp;
+
+      setComponentOrder(updated);
+      try {
+        localStorage.setItem('tmd_component_order', JSON.stringify(updated));
+      } catch {
+        // Ignore storage write errors
+      }
+      if (userProfile?.id) {
+        supabase
+          .from('user_data')
+          .upsert(
+            {
+              user_id: userProfile.id,
+              data_key: 'app_component_order',
+              data_value: { order: updated },
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id,data_key' }
+          )
+          .then(({ error }) => {
+            if (error) console.warn('[App] Error saving component order to Supabase:', error);
+          });
+      }
+    },
+    [homePageCards, userProfile?.id]
   );
   const isReadOnly = userProfile?.accessLevel === 'view_only';
 
@@ -2628,6 +2962,7 @@ export default function App() {
             activePerson={activePerson}
             pages={homePageCards}
             onNavigate={(pageId) => setActiveTab(pageId)}
+            onReorderPages={handleReorderComponents}
           />
         )}
         {activeTab === 'activities' && allowedComponents.includes('activities') && <DailyActivities {...sharedProps} trackingReminders={trackingReminders} onUpdateTrackingReminders={updateTrackingReminders} onUnsavedChanges={handleUnsavedChanges} />}
@@ -2637,6 +2972,7 @@ export default function App() {
         {activeTab === 'expenses'   && allowedComponents.includes('expenses')   && <Expenditure {...sharedProps} onUnsavedChanges={handleUnsavedChanges} />}
         {activeTab === 'calendar'   && allowedComponents.includes('calendar')   && <CalendarView {...sharedProps} onUnsavedChanges={handleUnsavedChanges} />}
         {activeTab === 'tracking'   && allowedComponents.includes('tracking')   && <Tracking {...sharedProps} reminders={trackingReminders} onAddReminder={addTrackingReminder} onUpdateReminders={updateTrackingReminders} onUnsavedChanges={handleUnsavedChanges} />}
+        {activeTab === 'quick'      && allowedComponents.includes('quick')      && <Quick {...sharedProps} />}
       </main>
 
       {editingPartner && (
@@ -2716,6 +3052,7 @@ export default function App() {
           tabs={tabs}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          onReorderPages={handleReorderComponents}
         />
       )}
       </div>
