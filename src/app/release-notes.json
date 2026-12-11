@@ -1,0 +1,72 @@
+{
+  "currentVersion": "10.1.0",
+  "releaseName": "TrackMyDay",
+  "releases": [
+    {
+      "version": "10.1.0",
+      "releasedAt": "2026-12-11",
+      "title": "App Update Center, Quick Hub & Smart UX Upgrades",
+      "summary": "Introduces the System / App Update center with live release notes, the new Quick Hub (Saved Links & Editable Table Notes), custom App Base Color theming, mobile-first grids, and full auto-save.",
+      "changes": [
+        {
+          "type": "feature",
+          "title": "System / App Update Center",
+          "description": "Check for new releases from the User Menu or Settings -> App Update, inspect detailed notes of what changed in the update, and apply updates in one tap."
+        },
+        {
+          "type": "feature",
+          "title": "Quick Hub: Saved Links & Editable Table Notes",
+          "description": "New Quick page with Links (save sites with categories, pinning, and in-app viewer) and Notes (2x2, 3x3, or custom key-value tables with password masking and one-tap Copy)."
+        },
+        {
+          "type": "feature",
+          "title": "App Base / Accent Color Customizer",
+          "description": "Customize the app primary color in Settings -> Appearance & Theme using curated presets or a live hex color picker that updates tabs, buttons, badges, and menus."
+        },
+        {
+          "type": "feature",
+          "title": "Workout Target Weight & Collapsible Weight History",
+          "description": "Added an inline Target Weight goal column with celebration feedback when reached, plus a collapsible Weight History list showing the latest weight and 10 rows per page."
+        },
+        {
+          "type": "improvement",
+          "title": "Homepage Full Grid, Reordering & Nav Scroll Cues",
+          "description": "Shows all components in a responsive 4-column Quick View grid on mobile, adds drag/long-press component reordering (keeping Home pinned), adapts semi-circle spacing, and adds scroll arrows to header tabs."
+        },
+        {
+          "type": "improvement",
+          "title": "Expenses Quick-Action Triangle & Purse Balance",
+          "description": "Tap any expense category card for an upward triangle quick menu (Add Entry, View Details, Add + View), live Spent (red) vs In Hand (green) purse summary, and full auto-save."
+        },
+        {
+          "type": "improvement",
+          "title": "Meals Status Shading, Mobile 1-Tap & Color PDF",
+          "description": "Color-coded meal boxes (Green Cooked, Orange Changed, Red Ate Out, Yellow Skip) synced across the table and Export PDF report, plus a dedicated mobile status button."
+        },
+        {
+          "type": "improvement",
+          "title": "Connectivity & Sync Monitor + Updated User Guide",
+          "description": "Clear offline / connectivity-lost alerts with Retry Sync support, plus a refreshed User Guide covering every feature and workflow."
+        }
+      ]
+    },
+    {
+      "version": "10.0.0",
+      "releasedAt": "2026-12-01",
+      "title": "TrackMyDay Enterprise Core",
+      "summary": "Multi-tenant cloud workspace with Home Quick View, Daily & Trip Expense splits, Habits, Tracking Reminders, Meal Schedule, Workout Log, Plans, Calendar with Sacred Tithi & OTP security.",
+      "changes": [
+        {
+          "type": "feature",
+          "title": "Multi-Tenant Roles & 6-Digit Email OTP",
+          "description": "Main Admin and Sub-Admin role management with section/trip permissions, Edit/View-Only controls, and 3-minute expiring 6-digit email OTP password recovery."
+        },
+        {
+          "type": "feature",
+          "title": "PWA Install & Lock-Screen Event Alerts",
+          "description": "Installable Progressive Web App with service worker caching and scheduled Calendar / Sacred Tithi reminder notifications."
+        }
+      ]
+    }
+  ]
+}

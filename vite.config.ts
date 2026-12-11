@@ -1,9 +1,32 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import fs from 'fs'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import forgotPasswordHandler from './api/forgot-password'
+
+function appVersionManifestPlugin(): Plugin {
+  const manifestSourcePath = path.resolve(__dirname, 'src/app/release-notes.json');
+  const readManifest = () => fs.readFileSync(manifestSourcePath, 'utf-8');
+  return {
+    name: 'app-version-manifest',
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.end(readManifest());
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: readManifest(),
+      });
+    },
+  };
+}
 
 function localForgotPasswordApiPlugin(env: Record<string, string>): Plugin {
   return {
@@ -38,6 +61,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
   plugins: [
+    appVersionManifestPlugin(),
     localForgotPasswordApiPlugin(env),
     figmaAssetResolver(),
     // The React and Tailwind plugins are both required for Make, even if

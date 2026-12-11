@@ -203,8 +203,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Receive updated events from main app thread
+// Receive updated events or skip-waiting trigger from main app thread
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
   if (event.data && event.data.type === 'SCHEDULE_EVENTS') {
     storedEvents = event.data.events || [];
     // Cache events in SW cache so they persist across SW restarts

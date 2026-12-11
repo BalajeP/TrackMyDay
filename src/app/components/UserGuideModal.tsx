@@ -20,11 +20,14 @@ import {
   HelpCircle,
   Maximize2,
   Shield,
+  Zap,
+  RefreshCw,
 } from 'lucide-react';
 
 export type GuideSectionId =
   | 'home'
   | 'overview'
+  | 'quick'
   | 'expenses'
   | 'activities'
   | 'tracking'
@@ -33,7 +36,7 @@ export type GuideSectionId =
   | 'plans'
   | 'calendar'
   | 'settings'
-  | 'pwa';
+  | 'updates';
 
 interface GuideSection {
   id: GuideSectionId;
@@ -54,248 +57,276 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'home',
     shortTitle: 'Home Hub',
-    title: 'Home Hub & Quick View',
-    shortDesc: 'Your starting page after every login with live clock, quotes, and synced page summaries.',
+    title: 'Home Hub, All-Components Grid & Reorder',
+    shortDesc: 'Your starting dashboard with live clock, welcome quotes, full 4-column Quick View grid, and custom card order.',
     badge: 'Landing Hub',
     icon: Home,
     color: 'from-indigo-600 to-purple-600',
     tabTarget: 'home',
     highlights: [
-      'Always First Page: Every login opens cleanly on Home (and Home stays pinned on the mobile nav bar while scrolling tabs).',
-      'Welcome Quote & Rotating Positivity: Displays "Welcome <name>" (customizable in Settings -> Account Info) plus a fresh positive quote on each login.',
-      'Live Clock Widget: Real-time Date, Day, and Time updated every second.',
-      'Quick View Orbs & Floating Capsules: Vibrant color-coded cards showing live synced stats from every permitted page.',
+      'All Components Visible on Mobile & Desktop: Quick View orbs display across a multi-row 4-column mobile grid (and wrapped desktop bar) so no feature is hidden.',
+      'Drag & Long-Press Swap Reorder: Drag orbs on laptop or long-press / tap Reorder on mobile & laptop to swap component order (Home always remains first).',
+      'Live Clock & Welcome Quote: Real-time Date, Day, Time, custom Welcome Note, and a rotating positivity quote on sign-in.',
+      'Real-Time Quick Snapshots: Syncs Habits %, Meals Home vs Junk badge, Expenses Spent vs In-Hand purse, Quick Links/Notes count, Latest Weight, Plans & Calendar events.',
     ],
     steps: [
       {
-        title: '1. Customize Your Welcome Quote',
-        desc: 'Tap the Info (i) icon beside your welcome message for instructions, then go to App Settings -> Account Info -> Home Welcome Note.',
+        title: '1. Jump to Any Component Immediately',
+        desc: 'Tap any circular icon in the Quick View grid or any capsule summary card below to open that component straight away, or tap Refresh to re-sync totals.',
       },
       {
-        title: '2. Read Live Page Snapshots',
-        desc: 'Quick View automatically reflects today’s habits, Meals Healthy/Junk status, monthly Expenses Spent vs In-Hand purse balance, Tracking count, Workout latest weight, Plans counts, and Calendar events.',
+        title: '2. Reorder Component Positions',
+        desc: 'On desktop, drag any Quick View icon over another to swap places. On mobile or laptop, long-press an icon (or tap Reorder) then tap two icons to swap or use the Left / Right nudge buttons.',
       },
       {
-        title: '3. One-Tap Navigation',
-        desc: 'Tap any circular page orb at the top or any floating Quick View card to jump straight to that section, or tap Refresh to re-sync.',
+        title: '3. Customize Your Welcome Quote',
+        desc: 'Tap the Info (i) icon next to your welcome message for quick help, or customize your Display Name and Home Welcome Note inside Settings -> Account Info.',
       },
     ],
     proTips: [
-      'On mobile, scroll the top page tabs horizontally — the Home tab remains pinned next to the quick-menu button.',
+      'Your custom component order saves automatically per account in Supabase and stays synced across phone and desktop.',
     ],
   },
   {
     id: 'overview',
-    shortTitle: 'Navigation & Roles',
-    title: 'Navigation, Header Menus & Roles',
-    shortDesc: 'Semi-circle quick switcher, left navigation drawer, role badge popover, and user menu.',
+    shortTitle: 'Nav & Roles',
+    title: 'Navigation, Scroll Cues & Role Security',
+    shortDesc: 'Pinned Home tab with nav scroll arrows, adaptive semi-circle menu, drawer, and Admin/Sub-Admin roles.',
     badge: 'Navigation & Security',
     icon: Shield,
     color: 'from-blue-600 to-indigo-600',
     highlights: [
-      'Dual Navigation Controls: Open the left slide-out Page Navigation list or tap the grid icon for a floating Semi-Circle Page Switcher.',
-      'Brand Icon Role Popover: Click the Track My Day people icon to inspect your active role (Main Admin vs Sub-Admin) and Edit/View-Only mode.',
-      'Single Right-Corner User Menu: Click your User Avatar logo to open Settings, User Guide, Install App, and Logout with Confirm Logout verification.',
-      'Multi-Tenant Cloud Isolation: Real-time sync with Supabase PostgreSQL across phone, tablet, and desktop.',
+      'Pinned Home + Nav Scroll Arrows (‹ / ›): Home stays locked on the left while left/right scroll buttons on the top nav reveal additional component tabs clearly on mobile.',
+      'Adaptive Semi-Circle Switcher: Tap the top-left grid button to open a floating arc menu with adaptive spacing and drag/tap component swapping.',
+      'Top-Right User Avatar Menu: Access Settings, User Guide, App Update (with New badge), Install App, and Confirm Logout verification from one menu.',
+      'Multi-Tenant Role Isolation: Click the Track My Day icon in the header anytime to check Main Admin vs Sub-Admin and Edit vs View-Only access.',
     ],
     steps: [
       {
-        title: '1. Quick Page Switching',
-        desc: 'Use the pinned Home tab, scrollable page tabs, top-left menu drawer, or the semi-circle radial orb menu.',
+        title: '1. Navigate Effortlessly on Small Screens',
+        desc: 'Tap the ‹ or › arrows beside the top tabs (or swipe sideways) to reach hidden tabs — the active tab scrolls smoothly into center view while Home stays pinned.',
       },
       {
-        title: '2. Check Active Role & Access',
-        desc: 'Click the Track My Day icon in the header to verify whether you are signed in as Main Admin or Sub-Admin and view your edit permissions.',
+        title: '2. Use the Floating Arc Menu or Drawer',
+        desc: 'Tap the hamburger icon for the full vertical Page Navigation Drawer, or the grid icon for the floating Semi-Circle Switcher.',
       },
       {
-        title: '3. Safe Logout Confirmation',
-        desc: 'Click your avatar in the top-right corner, tap Logout, and confirm with "Confirm Logout" so you never sign out accidentally.',
+        title: '3. Verify Permissions or Sign Out Safely',
+        desc: 'Click the brand icon for role status, or tap your avatar -> Logout -> Confirm Logout to avoid accidental sign-outs.',
       },
     ],
     proTips: [
-      'If a yellow "View Only Access Mode" banner appears, your account has read-only permissions assigned by your Main Admin.',
+      'If a yellow "View Only Access Mode" banner is visible, your account was granted read-only access by the Main Admin.',
+    ],
+  },
+  {
+    id: 'quick',
+    shortTitle: 'Quick Hub',
+    title: 'Quick Hub: Saved Links & Editable Table Notes',
+    shortDesc: 'Bookmark preferred websites with an in-app viewer and store structured 2×2 / 3×3 / custom key-value notes with one-tap copy.',
+    badge: 'Links & Notes',
+    icon: Zap,
+    color: 'from-sky-600 to-indigo-600',
+    tabTarget: 'quick',
+    highlights: [
+      'Two Subheaders in One Place: Switch smoothly between 1. Links (web bookmarks) and 2. Notes (structured key-value table cards).',
+      'In-App Website Viewer: Open saved links inside the built-in viewer (with smart YouTube embed conversion & reload) or fall back to a browser tab for blocked sites.',
+      'Flexible Table Notes (2×2, 3×3 or Custom): Create key-value grids with Title, optional Description, secret/password masking (Eye toggle), Pinning & Search.',
+      'Simplified Card View & Working Copy: Keeps sensitive values tidy until you tap View, with reliable one-tap Copy buttons and "✓ Copied" confirmation on both HTTPS & LAN HTTP.',
+    ],
+    steps: [
+      {
+        title: '1. Save & View Quick Links',
+        desc: 'Under Quick -> Links, tap + Add Link, enter Title, URL, Category, and optional note. Tap Open In-App to view supported sites directly without leaving Track My Day.',
+      },
+      {
+        title: '2. Create Structured Table Notes',
+        desc: 'Switch to Quick -> Notes, tap + Add Note, pick a layout (2×2, 3×3, or Custom rows), fill Title + key-value pairs (e.g., portal credentials or quick references), and save.',
+      },
+      {
+        title: '3. Reveal or Copy in One Tap',
+        desc: 'Tap View on a note card to expand its values, toggle the Eye icon to mask/unmask sensitive entries, and tap Copy to copy any field cleanly to your clipboard.',
+      },
+    ],
+    proTips: [
+      'Pin frequently used links or notes so they always stay anchored at the top of your Quick tab.',
     ],
   },
   {
     id: 'expenses',
     shortTitle: 'Expenses & PDF',
-    title: 'Daily Debit/Credit, Trip Splits & PDF Reports',
-    shortDesc: 'Manage daily Debit & Credit cards, purse balance, touch drag-reorder, trip splits, and PDF downloads.',
+    title: 'Expenses, Purse Balance & Upward Quick Menu',
+    shortDesc: 'Tap-for-action Debit/Credit cards, Spent vs In-Hand purse math, auto-save, touch drag-reorder, Trip splits & PDF export.',
     badge: 'Expense Tracker',
     icon: IndianRupee,
     color: 'from-emerald-600 to-teal-600',
     screenshot: '/guide-assets/trip_expense.png',
     tabTarget: 'expenses',
     highlights: [
-      'Debit & Credit Subtopics: Track Daily Debit spending and Credit income with shared Add Card & Category filters plus Purse Balance (Spent in Red, In Hand in Green).',
-      'Mobile & Desktop Drag Reorder: Drag the grip handle (⋮⋮) on Daily or Trip cards — works smoothly with touch on phones as well as mouse.',
-      'Detail Modal UX: Tap outside any open detail card or click Done at the bottom to close immediately.',
-      'Dedicated PDF Report Download: Exports a standalone report (Export Date left, Track My Day center, User Logo & Name right -> Report Expense/Credit Cards -> Detailed Details).',
-      'Trip Expense Splits: Multi-trip custom tables, time range pickers, automated member splits, and settlement breakdown.',
+      '3-Icon Upward Triangle Quick Menu: Tap any Debit/Credit category card to reveal Add Entry (+), View Details (Eye), and Add + View (+Eye) icons for 4 seconds.',
+      'View-Only Inspection & Close: Opening View Details locks Add Entry / Add Column controls so you can review numbers safely and close cleanly with the Close button.',
+      'Live Purse Balance: Header & Home Expenses card display Spent in Red and In Hand (Credit minus Debit) in Green in real time.',
+      'Auto-Save & Mobile Touch Drag: Every entry auto-saves directly to Supabase, and the ⋮⋮ handle lets you drag-reorder cards cleanly on touchscreens and mice.',
     ],
     steps: [
       {
-        title: '1. Switch Between Daily (Debit / Credit) & Trip Expenses',
-        desc: 'Use the top toggle to manage Daily Debit/Credit cards or open Trip Expenses for group settlements.',
+        title: '1. Use the Category Card Quick Actions',
+        desc: 'Tap a Daily Debit or Credit category card, then pick + (Add Entry directly), Eye (View Details read-only), or +Eye (Add + View full spreadsheet).',
       },
       {
-        title: '2. Track Purse Balance & Filters',
-        desc: 'Filter by Today, This Week, This Month, This Year, or Custom Month/Year, and watch Spent (red) vs In Hand (green) update live.',
+        title: '2. Track Spent vs In-Hand Purse Balance',
+        desc: 'Record Debit cards for spending and Credit cards for income. Filter by Today, Week, Month, Year, or Custom Month/Year while watching In Hand update live.',
       },
       {
-        title: '3. Reorder Cards on Mobile or Laptop',
-        desc: 'Hold and drag the ⋮⋮ grip handle at the top-left of any card to rearrange your cards in any order.',
-      },
-      {
-        title: '4. Download Clean PDF Report',
-        desc: 'Click Export PDF -> preview the 3-column header, Cards Summary, and Detailed Details -> click Download PDF.',
+        title: '3. Switch to Trip Expenses & Export PDF',
+        desc: 'Toggle to Trip Expenses for group settlements, or tap Export PDF on Daily cards for a clean summary + detailed breakdown download.',
       },
     ],
     proTips: [
-      'Both Daily Debit and Daily Credit share customizable category icons and auto-save directly to Supabase.',
+      'You never need to click a Save button — all expense rows, columns, and card order auto-save to the cloud as you edit.',
     ],
   },
   {
     id: 'activities',
     shortTitle: 'Activities',
     title: 'Daily Activities & Habit Tracker',
-    shortDesc: 'Weekly Mon-Sun habit matrix with live daily completion sync shown on Home Quick View.',
+    shortDesc: 'Auto-saved Mon-Sun habit matrix with live daily completion percentage synced to Home Quick View.',
     badge: 'Habit Tracker',
     icon: Activity,
     color: 'from-indigo-600 to-violet-600',
     screenshot: '/guide-assets/daily_activities.png',
     tabTarget: 'activities',
     highlights: [
-      'Day-by-Day Grid: Visual Mon-Sun weekly grid for checking off daily habits.',
-      'Today Progress Bar: Real-time completion percentage synced directly to Home Quick View.',
-      'Weekly Navigation: Jump back or forward week-by-week to review streaks.',
-      'Full Habit Management: Add, rename, or delete habits cleanly with confirmation prompts.',
+      'Mon-Sun Weekly Grid: Check off habits day by day and navigate between weeks effortlessly.',
+      'Instant Auto-Save: Every checkmark, new habit, or rename saves automatically to Supabase.',
+      'Live Progress Ring & Home Sync: Displays today’s completion ratio and percentage right inside Home Quick View.',
+      'Safe Habit Management: Rename, reorder, or remove habits with confirmation prompts.',
     ],
     steps: [
       {
         title: '1. Add Daily Habits',
-        desc: 'Type a habit name (e.g., "Wake up 6:30", "Drink 3L Water") and click Add.',
+        desc: 'Enter a habit name (e.g., "Morning Walk", "Read 20 Mins") and tap Add to include it in your weekly tracker.',
       },
       {
-        title: '2. Check Off Daily Logs',
-        desc: 'Tap each day checkbox as you finish habits, then click Save Activities.',
+        title: '2. Check Off Each Day',
+        desc: 'Tap the Mon-Sun boxes as you finish each habit — progress saves automatically with zero extra clicks.',
       },
       {
-        title: '3. Track Progress on Home',
-        desc: 'Return to Home anytime to see your completed habit ratio and percentage in Quick View.',
+        title: '3. Review Weekly Streaks',
+        desc: 'Use the week selector arrows to inspect past weeks or monitor today’s percentage from Home Quick View.',
       },
     ],
     proTips: [
-      'Aim for 100% daily score to stay consistent across every day of the week.',
+      'Check Home Quick View throughout the day to push your daily habit score toward 100%.',
     ],
   },
   {
     id: 'tracking',
     shortTitle: 'Tracking',
-    title: 'Tracking Reminders & Maintenance Categories',
-    shortDesc: 'Group recurring bills, service logs, cylinder refills, and reminders by custom category.',
+    title: 'Tracking Reminders & Maintenance Logs',
+    shortDesc: 'Organize bills, vehicle servicing, cylinder refills, and due-date alerts by category with auto-save.',
     badge: 'Reminders & Alerts',
     icon: ListChecks,
     color: 'from-rose-600 to-pink-600',
     screenshot: '/guide-assets/tracking_reminders.png',
     tabTarget: 'tracking',
     highlights: [
-      'Category Grouping: Organize reminders into Bills, Health, Car Maintenance, Cylinder, Subscriptions, etc.',
-      'Visibility Controls: Share categories with Partner or keep private via the bounded dark/light dropdown.',
-      'Date & Time Alerts: Schedule due dates and times with active/completed history.',
-      'Desktop & Mobile Notifications: Native notification alerts when due.',
+      'Custom Categories: Group reminders under Bills, Health, Car Maintenance, Subscriptions, Cylinder, etc.',
+      'Auto-Saved History & Counts: Changes persist automatically and display total tracked items on Home Quick View.',
+      'Date & Time Scheduling: Attach target due dates/times with active vs completed history views.',
+      'Device Notifications: Trigger timely browser/mobile reminders when scheduled items become due.',
     ],
     steps: [
       {
-        title: '1. Create a Category',
-        desc: 'Add custom tracking categories such as "Electricity Bill" or "Car Service".',
+        title: '1. Create Custom Categories',
+        desc: 'Add categories for recurring household or vehicle items so every log stays grouped cleanly.',
       },
       {
-        title: '2. Add Reminder Entries',
-        desc: 'Log reminder details with target date and optional notification timing.',
+        title: '2. Schedule Reminder Entries',
+        desc: 'Add an item with its due date and optional reminder time to keep upcoming tasks visible.',
       },
       {
-        title: '3. Mark Completed',
-        desc: 'Check off completed items while keeping past dates logged for future reference.',
+        title: '3. Mark Items Complete',
+        desc: 'Check off finished tasks to keep active reminders clean while preserving completed dates for history.',
       },
     ],
     proTips: [
-      'Your total tracked category count is displayed right on your Home Quick View Tracking card.',
+      'Keep important bill renewal dates here so Home Quick View reminds you of active tracking count at a glance.',
     ],
   },
   {
     id: 'meals',
     shortTitle: 'Meals & PDF',
-    title: 'Meal Schedule, Home vs Junk Mood & PDF Export',
-    shortDesc: 'Plan 6 daily meal slots per day, monitor Home vs Outside food mood, and download landscape PDFs.',
+    title: 'Meal Schedule, Color Status Boxes & Color PDF',
+    shortDesc: 'Plan 6 daily meal slots with Green/Orange/Red/Yellow box shading, mobile 1-tap toggle, and top-right Export PDF.',
     badge: 'Nutrition & Meals',
     icon: Utensils,
     color: 'from-amber-600 to-orange-600',
     screenshot: '/guide-assets/meal_schedule.png',
     tabTarget: 'meals',
     highlights: [
-      '6-Column Daily Meal Matrix: Plan Morning Drink, Breakfast, Snacks, Lunch, Fruit, and Dinner across Mon-Sun.',
-      'Home Healthy vs Junk Mood: Home Quick View automatically shows Home 👍 or Junk 👎 at day start, "Home foods only and it\'s a healthy day" when mostly cooked, or "It\'s a junk day" when mostly ate out.',
-      'Reusable Options Library: Save favorite dishes per meal type for quick selection.',
-      'Landscape PDF Download: Export a clean weekly report ("Track My Day : Meal Tracker") with KPI tiles and user logo header.',
+      'Color-Coded Meal Boxes (No Side Lines): Boxes shade automatically — Green (Cooked), Orange (Changed), Red (Ate Out), and Yellow (Skip).',
+      'Laptop Hover + Mobile 1-Tap Control: Hover over any meal cell on desktop or tap the mobile status button beside the dropdown to cycle status cleanly.',
+      'Color-Matched Top-Right Export PDF: Click Export PDF in the top-right corner for a landscape weekly schedule PDF with matching color boxes and legend.',
+      'Home Healthy vs Junk Mood & Auto-Save: Every meal and status auto-saves and updates your Home Quick View Healthy 👍 / Junk 👎 status.',
     ],
     steps: [
       {
-        title: '1. Select Meals for Each Day',
-        desc: 'Pick from saved dishes or add a new option right inside any cell dropdown.',
+        title: '1. Plan Weekly Meals Across 6 Slots',
+        desc: 'Pick saved dishes or add custom items for Morning Drink, Breakfast, Snacks, Lunch, Fruit, and Dinner from Mon-Sun.',
       },
       {
-        title: '2. Update Meal Status',
-        desc: 'Mark meals as Cooked (home healthy), Changed, or Ate Out (outside/junk). Home Quick View updates automatically from today’s marks.',
+        title: '2. Mark Status (Hover or Mobile Tap)',
+        desc: 'Set Cooked (green), Changed (orange), Ate Out (red), or Skip (yellow) by hovering on desktop or tapping the quick-status icon on phone.',
       },
       {
-        title: '3. Download Meal PDF Report',
-        desc: 'Click Export PDF Report -> Download PDF for a crisp landscape A4 weekly schedule.',
+        title: '3. Export Color-Coded Meal PDF',
+        desc: 'Click Export PDF at the top-right to preview and download a crisp landscape A4 meal report with full color shading.',
       },
     ],
     proTips: [
-      'Mark your Cooked meals throughout the day to turn your Home Meals Quick View badge green 👍.',
+      'Using the color legend lets you judge a whole week’s healthy vs outside eating ratio in one glance.',
     ],
   },
   {
     id: 'workout',
     shortTitle: 'Workout',
-    title: 'Workout Schedule & Body Weight Log',
-    shortDesc: 'Organize workout groups, log exercise sets/reps, and track morning weight trends.',
+    title: 'Workout, Target Weight Goal & History Log',
+    shortDesc: 'Organize training routines, set an inline Target Weight with goal celebration, and browse collapsible paginated weight logs.',
     badge: 'Fitness & Health',
     icon: Dumbbell,
     color: 'from-cyan-600 to-blue-600',
     screenshot: '/guide-assets/workout_schedule.png',
     tabTarget: 'workout',
     highlights: [
-      'Custom Muscle Group Categories: Organize Chest, Back, Legs, Cardio, Yoga, etc.',
-      'Exercise Routines: Add exercises with target reps, sets, and notes.',
-      'Body Weight Log: Record weight entries with dates; your latest weight is surfaced on Home Quick View.',
-      'Routine Checklists: Check off sets as you train.',
+      'Inline Target Weight Column: Edit your target weight directly inside the weigh-in section and unlock a special celebration effect when achieved.',
+      'Collapsible Weight History (10 Rows/Page): Shows your most recent saved weight (by latest date) when collapsed, and expands with Previous / Next pagination.',
+      'Home Quick View Sync: Home always reflects your latest chronological weigh-in automatically.',
+      'Auto-Saved Workout Categories: Create muscle-group routines (Push, Pull, Legs, Cardio, Yoga) and check off sets effortlessly.',
     ],
     steps: [
       {
-        title: '1. Set Up Workout Groups',
-        desc: 'Create category cards for Push Day, Pull Day, Leg Day, or Cardio.',
+        title: '1. Set Your Target Weight Goal',
+        desc: 'Enter your target weight in the Target Weight column beside your weigh-in input — the app tracks remaining progress automatically.',
       },
       {
-        title: '2. Log Exercises & Weight',
-        desc: 'Add sets/reps to routines and log your body weight regularly.',
+        title: '2. Log Daily Weight & Expand History',
+        desc: 'Add weigh-ins by date. Keep Weight History collapsed to see your latest weight cleanly, or expand it to browse 10 rows per page.',
       },
       {
-        title: '3. Save Session Updates',
-        desc: 'Click Save Workouts so your Home Quick View stays updated with your latest weight.',
+        title: '3. Track Exercise Groups',
+        desc: 'Build custom workout categories and check off completed exercises; everything auto-saves to Supabase.',
       },
     ],
     proTips: [
-      'Consistent morning weigh-ins give the clearest trend in your Workout Quick View summary.',
+      'Even if older entries exist, Track My Day sorts by most recent entry date so Home always shows your true latest weight.',
     ],
   },
   {
     id: 'plans',
     shortTitle: 'Plans & Goals',
     title: 'Plans & Goals Roadmap',
-    shortDesc: 'Manage Short-Term and Long-Term plan cards with checklists, progress bars, and counts.',
+    shortDesc: 'Manage Short-Term and Long-Term plan cards with checklists, progress bars, search, and auto-save.',
     badge: 'Goals & Vision',
     icon: Target,
     color: 'from-purple-600 to-indigo-600',
@@ -303,126 +334,125 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     tabTarget: 'plans',
     highlights: [
       'Short-Term vs Long-Term Plans: Separate immediate milestones from multi-year goals.',
-      'Checklist Subtasks & Notes: Break every goal into trackable steps with completion % bars.',
-      'Safe Delete Prompts: High-priority confirm dialog ensures cards or items are never removed by mistake.',
-      'Quick View Counts: Home displays your exact Short-Term and Long-Term plan counts.',
+      'Actionable Subtasks & Progress Bars: Track completion percentage visually on every card.',
+      'Confirm Delete Protection: Prompts before deleting any card or goal item.',
+      'Live Home Counts: Home Quick View displays active Short-Term and Long-Term plan counts.',
     ],
     steps: [
       {
-        title: '1. Create Short-Term or Long-Term Plans',
-        desc: 'Add a plan card, choose an icon from the emoji categories, and pick Short Term or Long Term.',
+        title: '1. Create Short or Long-Term Plan Cards',
+        desc: 'Choose a category emoji icon, pick Short Term or Long Term, and describe your milestone.',
       },
       {
-        title: '2. Add Actionable Items',
-        desc: 'Open the card to add step-by-step tasks and check them off as you make progress.',
+        title: '2. Check Off Checklist Milestones',
+        desc: 'Open any plan card to add subtasks and check them off as you move toward 100%.',
       },
       {
-        title: '3. Filter & Search',
-        desc: 'Filter by All, Short Term, or Long Term and search keywords across all cards.',
+        title: '3. Filter & Search Goals',
+        desc: 'Switch between All, Short Term, and Long Term views or search keywords across goals.',
       },
     ],
     proTips: [
-      'Check Home Quick View anytime for an instant Short-Term vs Long-Term count.',
+      'Everything in Plans auto-saves cleanly — check Home Quick View anytime for your active counts.',
     ],
   },
   {
     id: 'calendar',
     shortTitle: 'Calendar',
-    title: 'Calendar View & Event Notifications',
-    shortDesc: 'Schedule events, load 2026 Sacred Tithi dates, and view today’s events on Home.',
+    title: 'Calendar View, Sacred Tithi & Notifications',
+    shortDesc: 'Schedule custom events, import 2026 Sacred Tithi dates in one tap, and get multi-day lock-screen reminders.',
     badge: 'Calendar & Scheduler',
     icon: Calendar,
     color: 'from-pink-600 to-rose-600',
     screenshot: '/guide-assets/calendar_view.png',
     tabTarget: 'calendar',
     highlights: [
-      'Interactive Month & Events List Views: Responsive search and period filters for phone and desktop.',
-      'Sacred Tithi One-Click Importer: Load 2026 Amavasai, Pournami, Pradosham & Sivarathri events.',
-      'Multi-Day Advance Alerts: Set 1-day, 2-day, or 1-week advance lock-screen notifications.',
-      'Home Sync: Shows today’s scheduled event(s) on Home Quick View or encourages you to "Create a memorable day".',
+      'Month Grid & Events List Views: Mobile-friendly search and period filters (This Week, This Month, All Events).',
+      '2026 Sacred Tithi One-Click Importer: Load Amavasai, Pournami, Pradosham & Sivarathri events instantly.',
+      'Advance Lock-Screen Notifications: Configure 1-day, 2-day, or 1-week advance alerts powered by the PWA Service Worker.',
+      'Home Sync: Displays today’s scheduled event(s) on Home or reminds you to "Create a memorable day".',
     ],
     steps: [
       {
-        title: '1. Pick a Date or View Upcoming Events',
-        desc: 'Tap any calendar date to view or add custom events with icons, times, and notes.',
+        title: '1. Add Custom Events on Any Date',
+        desc: 'Tap a date in Calendar View to add titles, icons, reminder times, and notes.',
       },
       {
-        title: '2. Import Sacred Tithi Dates',
-        desc: 'Click "+ Load 2026 Tithi Events" to populate major auspicious dates in one tap.',
+        title: '2. Import 2026 Sacred Tithi Events',
+        desc: 'Use the one-click "+ Load 2026 Tithi Events" button to add major auspicious dates with 8 AM reminders.',
       },
       {
-        title: '3. Enable Device Notifications',
-        desc: 'Enable notifications and test them so scheduled reminders alert you on time.',
+        title: '3. Enable Push Notifications',
+        desc: 'Turn on device notifications in the Calendar panel and send a test alert to verify lock-screen delivery.',
       },
     ],
     proTips: [
-      'When no events are scheduled today, Home Quick View reminds you to "Create a memorable day".',
+      'Installing Track My Day as a PWA enables background service-worker checks for scheduled event alerts.',
     ],
   },
   {
     id: 'settings',
-    shortTitle: 'Settings & OTP',
-    title: 'Settings, Welcome Note & OTP Security',
-    shortDesc: 'Customize avatar & welcome note, theme/language, sub-tenants, and 6-digit OTP password security.',
-    badge: 'Settings & Security',
+    shortTitle: 'Settings & Theme',
+    title: 'Base Color Customizer, Settings & OTP Security',
+    shortDesc: 'Personalize app base accent color, Light/Dark themes, 3 languages, avatars, OTP password security & sub-tenants.',
+    badge: 'Customization & Auth',
     icon: Settings,
     color: 'from-slate-700 to-gray-900',
     screenshot: '/guide-assets/settings_modal.png',
     highlights: [
-      'Account Info & Welcome Note: Customize your Display Name, Tenant Avatar (Photo/Emoji/Letter), and Home Welcome Note.',
-      '6-Digit Email OTP Recovery (3-Min Expiry): Both Login "Forgot Password?" and Settings "Change Password" send a secure 6-digit email code valid for 3 minutes before allowing a password change.',
-      'Strict Password Policy Checklist: Enforces 8-25 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char (excluding spaces or `$\\"), and confirm match.',
-      'Theme & Multi-Language: Switch Light/Dark mode and English / தமிழ் / हिन्दी anytime.',
-      'Sub-Tenant Management (Main Admin): Create sub-users with Edit or View-Only permissions and component/trip restrictions.',
+      'Custom App Base Color Picker: Pick from curated presets or choose any custom hex color in Settings -> Appearance & Theme to re-skin buttons, tabs, badges & menus across the entire app.',
+      'Account Info & Welcome Note: Customize Display Name, Photo/Emoji/Letter Avatar, and your Home Welcome Note.',
+      'Compact 2-Column Mobile Settings: All Settings topics render together in a stable 2-column grid on mobile without sideways scrolling.',
+      '6-Digit Email OTP & Strict Policy: 3-minute expiring email OTP verification for Forgot Password & Change Password, plus Main Admin Sub-Tenant permission controls.',
     ],
     steps: [
       {
-        title: '1. Customize Avatar & Home Welcome Note',
-        desc: 'Open Settings -> Account Info to change your avatar, display name, or set a custom Home Welcome Note.',
+        title: '1. Customize Your App Base Color',
+        desc: 'Open Avatar Menu -> Settings -> Appearance & Theme, tap any color preset or use the Custom Color Picker (and Reset anytime to restore default).',
       },
       {
-        title: '2. Secure Password Change / Forgot Password',
-        desc: 'Request the 6-digit recovery code to your email, verify it within 3 minutes, enter a new password passing all 6 rules, and confirm.',
+        title: '2. Update Profile, Welcome Note & Language',
+        desc: 'Customize your name/avatar/Welcome Note under Account Info, or switch between English, தமிழ், and हिन्दी under Language.',
       },
       {
-        title: '3. Manage Theme, Language & Sub-Tenants',
-        desc: 'Switch themes/languages in Settings, or use Sub-Tenant Creation (Main Admin) to control team/family access.',
+        title: '3. Manage Passwords & Sub-Users',
+        desc: 'Use Change Password for OTP-verified resets, or open Sub-Tenant Creation (Main Admin) to assign section and trip permissions.',
       },
     ],
     proTips: [
-      'On mobile, all Settings tabs appear in a compact 2-column grid so every option is visible without scrolling sideways.',
+      'Your chosen App Base Color persists per user in Supabase so your theme follows you on both phone and laptop.',
     ],
   },
   {
-    id: 'pwa',
-    shortTitle: 'PWA Install',
-    title: 'PWA Mobile App Install & Offline Access',
-    shortDesc: 'Install Track My Day on Android, iOS, Windows, or Mac directly from your browser.',
-    badge: 'Mobile & Offline',
-    icon: Smartphone,
+    id: 'updates',
+    shortTitle: 'Updates & PWA',
+    title: 'App Updates, Connectivity Monitor & PWA Install',
+    shortDesc: 'Check for new releases with "What’s New" notes, stay informed on internet connectivity, and install as a mobile app.',
+    badge: 'Updates & Offline',
+    icon: RefreshCw,
     color: 'from-emerald-700 to-indigo-700',
     highlights: [
-      'Installable App Experience: Launch Track My Day from your phone home screen or desktop taskbar.',
-      'User Menu Install Option: When supported, tap your User Avatar in the top-right header -> Install.',
-      'Offline Asset Caching: Pre-cached UI assets keep the app responsive even on slow connections.',
-      'Mobile & Laptop Optimized: Clean touch targets, mobile drag-reorder, and pinned Home tab.',
+      'System / App Update Center: Open User Menu -> App Update (or Settings -> App Update) to check for new versions, inspect release notes of what changed, and update in one tap.',
+      'Internet Connectivity & Sync Guardrails: Shows clear red offline / connectivity-lost banners during sign-in or app use, plus a Retry Sync button once internet returns.',
+      'Automatic Auto-Save Across Pages: Expenses, Meals, Activities, Tracking, Workout, Plans, Quick Notes & Links all auto-save without manual Save buttons.',
+      'Installable PWA App: Add Track My Day to your Android, iPhone, Windows, or Mac home screen for fullscreen viewing and notifications.',
     ],
     steps: [
       {
-        title: '1. Android (Chrome / Edge)',
-        desc: 'Open the top-right User Avatar menu -> Install, or tap browser menu (⋮) -> Install app.',
+        title: '1. Check & Install App Updates',
+        desc: 'Tap your top-right Avatar -> App Update (notice the green dot badge when an update is ready), read the release notes for what was improved, and tap Update Now.',
       },
       {
-        title: '2. iPhone / iPad (Safari)',
-        desc: 'Tap Share -> scroll down and tap "Add to Home Screen".',
+        title: '2. Handle Offline or Weak Internet',
+        desc: 'If Wi-Fi or mobile data drops, a red alert banner lets you know cloud sync is paused; reconnect and tap Retry Sync or refresh.',
       },
       {
-        title: '3. Desktop (Chrome / Edge / Mac)',
-        desc: 'Click Install inside the User Avatar menu or use the browser address bar install icon.',
+        title: '3. Install on Phone or Desktop',
+        desc: 'On Android Chrome/Edge or Desktop, tap Avatar -> Install. On iPhone Safari, tap Share -> Add to Home Screen.',
       },
     ],
     proTips: [
-      'Installing as a PWA unlocks fullscreen mobile viewing and lock-screen calendar notifications.',
+      'Every time new features or fixes are deployed, their summary notes appear inside App Update so you always know what’s new before updating.',
     ],
   },
 ];
@@ -482,7 +512,7 @@ export default function UserGuideModal({
                 Track My Day — User Guide &amp; Assist
               </h2>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                Updated walkthrough &amp; feature guide for all Track My Day components
+                Updated walkthrough covering every feature, shortcut &amp; improvement
               </p>
             </div>
           </div>
@@ -722,7 +752,7 @@ export default function UserGuideModal({
               </div>
             )}
 
-            {/* Prev / Next Topic Navigation */}
+            {/* Prev / Close / Next Topic Navigation */}
             <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2">
               {prevSection ? (
                 <button
@@ -735,14 +765,22 @@ export default function UserGuideModal({
                 <div />
               )}
 
-              {nextSection && (
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setActiveSectionId(nextSection.id)}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  onClick={onClose}
+                  className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                 >
-                  <span>Next: {nextSection.shortTitle} →</span>
+                  Close
                 </button>
-              )}
+                {nextSection && (
+                  <button
+                    onClick={() => setActiveSectionId(nextSection.id)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <span>Next: {nextSection.shortTitle} →</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

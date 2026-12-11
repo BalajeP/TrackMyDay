@@ -49,6 +49,7 @@ import {
   MessageSquareText,
   Zap,
   ArrowLeftRight,
+  DownloadCloud,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import Home, { HomePageCardInfo } from './components/Home';
@@ -64,9 +65,11 @@ import AuthPage from './components/AuthPage';
 import OtpPasswordResetFlow from './components/OtpPasswordResetFlow';
 import PWAWrapper from './components/PWAWrapper';
 import UserGuideModal from './components/UserGuideModal';
+import AppUpdateModal, { AppUpdatePanel, AppUpdateStateProps } from './components/AppUpdateModal';
 import { useAuth, AppUserRecord, AppUserProfile } from './hooks/useAuth';
 import { useSupabasePersistedState } from './hooks/useSupabasePersistedState';
 import { usePWA } from './hooks/usePWA';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { Language, t } from './utils/translations';
 import { startNotificationScheduler, stopNotificationScheduler } from './utils/notificationScheduler';
 import {
@@ -183,6 +186,7 @@ function SettingsModal({
   updateAppUser,
   deleteAppUser,
   onOpenUserGuide,
+  appUpdateState,
   onClose,
 }: {
   theme: ThemeMode;
@@ -215,10 +219,11 @@ function SettingsModal({
   updateAppUser: (id: string, updates: Partial<AppUserRecord>) => Promise<{ success: boolean; error?: string }>;
   deleteAppUser: (id: string) => Promise<{ success: boolean; error?: string }>;
   onOpenUserGuide?: () => void;
+  appUpdateState: AppUpdateStateProps;
   onClose: () => void;
 }) {
   const isMainAdmin = userProfile?.isMainAdmin || false;
-  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'theme' | 'language' | 'password' | 'guide' | 'users'>('account');
+  const [activeSettingsTab, setActiveSettingsTab] = useState<'account' | 'theme' | 'language' | 'password' | 'guide' | 'update' | 'users'>('account');
 
   // Account Info edit state
   const [profileNameInput, setProfileNameInput] = useState(partner1.name || userProfile?.name || '');
@@ -440,6 +445,12 @@ function SettingsModal({
     { id: 'language' as const, label: 'Language', icon: Globe },
     { id: 'password' as const, label: 'Change Password', icon: KeyRound },
     { id: 'guide' as const, label: 'User Guide & Assist', icon: BookOpen, badge: 'Help' },
+    {
+      id: 'update' as const,
+      label: 'App Update',
+      icon: DownloadCloud,
+      badge: appUpdateState.hasUpdate ? 'New' : `v${appUpdateState.installedVersion}`,
+    },
     ...(isMainAdmin ? [{ id: 'users' as const, label: 'Sub-Tenant Creation', icon: Users, badge: 'Admin' }] : []),
   ];
 
@@ -866,7 +877,7 @@ function SettingsModal({
                 </div>
 
                 {/* App Version Info Card */}
-                <div className="p-4 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-pink-50/60 dark:from-gray-800 dark:via-gray-850 dark:to-gray-800 border border-indigo-100 dark:border-gray-700 rounded-2xl flex items-center justify-between">
+                <div className="p-4 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-pink-50/60 dark:from-gray-800 dark:via-gray-850 dark:to-gray-800 border border-indigo-100 dark:border-gray-700 rounded-2xl flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-xs">
                       <Shield className="w-5 h-5" />
@@ -883,6 +894,14 @@ function SettingsModal({
                       </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSettingsTab('update')}
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <DownloadCloud className="w-3.5 h-3.5" />
+                    <span>{appUpdateState.hasUpdate ? 'Update Available' : 'Check Updates'}</span>
+                  </button>
                 </div>
 
                 {/* Quick Topics Grid */}
@@ -892,14 +911,14 @@ function SettingsModal({
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[
-                      { title: 'Trip Expense Management', icon: IndianRupee, desc: 'Spreadsheet splits, time cells, and settlement math.', color: 'text-emerald-500' },
-                      { title: 'Daily Activities & Habits', icon: Activity, desc: 'Daily checkmarks, streaks, and progress rings.', color: 'text-indigo-500' },
-                      { title: 'Tracking Reminders', icon: ListChecks, desc: 'Scheduled alerts, categories, and push alarms.', color: 'text-rose-500' },
-                      { title: 'Meal Schedule Planner', icon: Utensils, desc: 'Weekly Breakfast/Lunch/Dinner & PDF export.', color: 'text-amber-500' },
-                      { title: 'Workout & Body Weight', icon: Dumbbell, desc: 'Exercise routines and progressive weight logs.', color: 'text-cyan-500' },
-                      { title: 'Plans & Goals Roadmap', icon: Target, desc: 'Short vs Long term vision checklists & cloud sync.', color: 'text-purple-500' },
-                      { title: 'Calendar & Sacred Tithi', icon: Calendar, desc: 'Full event scheduler and lock-screen reminders.', color: 'text-pink-500' },
-                      { title: 'Multi-Tenant & Security', icon: Users, desc: 'Role permissions, avatars, themes, and sub-users.', color: 'text-blue-500' },
+                      { title: 'Home Hub, Grid & Reorder', icon: HomeIcon, desc: '4-col mobile orb grid, drag/long-press swap & live snapshots.', color: 'text-indigo-600' },
+                      { title: 'Expenses, Purse & Auto-Save', icon: IndianRupee, desc: 'Upward triangle quick actions, Spent vs In Hand & Trip splits.', color: 'text-emerald-500' },
+                      { title: 'Quick: Links & Table Notes', icon: Zap, desc: 'In-app link viewer & custom 2x2 / 3x3 key-value notes with copy.', color: 'text-sky-500' },
+                      { title: 'Daily Activities & Habits', icon: Activity, desc: 'Mon-Sun checkmarks, streaks, and auto-saved completion bars.', color: 'text-indigo-500' },
+                      { title: 'Meal Schedule & Color PDF', icon: Utensils, desc: 'Green/Orange/Red/Yellow meal boxes, mobile 1-tap & Export PDF.', color: 'text-amber-500' },
+                      { title: 'Workout & Target Weight', icon: Dumbbell, desc: 'Routines, 10-row collapsible weight log & target goal celebration.', color: 'text-cyan-500' },
+                      { title: 'Plans, Tracking & Calendar', icon: Calendar, desc: 'Short/Long goals, reminders, Sacred Tithi & advance alerts.', color: 'text-pink-500' },
+                      { title: 'Theme Colors, OTP & Updates', icon: Palette, desc: 'Custom App Base Color, App Update notes, OTP & sub-tenants.', color: 'text-purple-500' },
                     ].map((item, idx) => {
                       const Icon = item.icon;
                       return (
@@ -936,6 +955,22 @@ function SettingsModal({
                     </button>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* 5B. SYSTEM / APP UPDATE & RELEASE NOTES */}
+            {activeSettingsTab === 'update' && (
+              <div className="space-y-4 max-w-2xl">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                    <DownloadCloud className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    <span>App Update &amp; Release Notes</span>
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Check for newly published improvements, inspect update notes, and update directly from your device
+                  </p>
+                </div>
+                <AppUpdatePanel {...appUpdateState} />
               </div>
             )}
 
@@ -2051,12 +2086,14 @@ export default function App() {
   } = useAuth();
 
   const { isInstallable, promptInstall } = usePWA();
+  const appUpdate = useAppUpdate();
 
   const [config, setConfig, saveConfig] = useSupabasePersistedState<AppConfig>('app_config', DEFAULT_CONFIG, DEFAULT_CONFIG, accessToken);
   const [trackingReminders, setTrackingReminders, saveTracking] = useSupabasePersistedState<TrackingReminder[]>('tracking_reminders', [], [], accessToken);
   const [editingPartner, setEditingPartner] = useState<'partner1' | 'partner2' | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserGuideModal, setShowUserGuideModal] = useState(false);
+  const [showAppUpdateModal, setShowAppUpdateModal] = useState(false);
   const [showNavDrawer, setShowNavDrawer] = useState(false);
   const [showRadialMenu, setShowRadialMenu] = useState(false);
   const [radialOrigin, setRadialOrigin] = useState<{ x: number; y: number } | null>(null);
@@ -2746,13 +2783,19 @@ export default function App() {
                 title="User Menu"
                 aria-label="Open user menu"
               >
-                <div className={`rounded-full transition-all ${showUserMenu ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-gray-800' : 'group-hover:ring-2 group-hover:ring-indigo-300'}`}>
+                <div className={`relative rounded-full transition-all ${showUserMenu ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-gray-800' : 'group-hover:ring-2 group-hover:ring-indigo-300'}`}>
                   <div className="sm:hidden">
                     <Avatar profile={activeUserProfile} size="sm" />
                   </div>
                   <div className="hidden sm:block">
                     <Avatar profile={activeUserProfile} size="md" />
                   </div>
+                  {appUpdate.hasUpdate && (
+                    <span
+                      title={`Update available: v${appUpdate.latestVersion}`}
+                      className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-gray-800 animate-pulse"
+                    />
+                  )}
                 </div>
                 <span className="text-[9px] sm:text-[10px] font-semibold truncate max-w-[56px] sm:max-w-[76px] text-center text-gray-700 dark:text-gray-300">
                   {activeUserProfile.name}
@@ -2800,6 +2843,37 @@ export default function App() {
                     >
                       <BookOpen className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
                       <span>{t('userGuide', lang)}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        setConfirmLogoutStep(false);
+                        setShowAppUpdateModal(true);
+                        appUpdate.checkForUpdates(true);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <DownloadCloud
+                          className={`w-4 h-4 ${
+                            appUpdate.hasUpdate
+                              ? 'text-emerald-500 animate-pulse'
+                              : 'text-gray-500 dark:text-gray-400'
+                          }`}
+                        />
+                        <span>App Update</span>
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                          appUpdate.hasUpdate
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300'
+                        }`}
+                      >
+                        {appUpdate.hasUpdate ? 'New' : `v${appUpdate.installedVersion}`}
+                      </span>
                     </button>
 
                     {isInstallable && (
@@ -3084,6 +3158,19 @@ export default function App() {
             setShowSettingsModal(false);
             setShowUserGuideModal(true);
           }}
+          appUpdateState={{
+            installedVersion: appUpdate.installedVersion,
+            latestVersion: appUpdate.latestVersion,
+            hasUpdate: appUpdate.hasUpdate,
+            swWaiting: appUpdate.swWaiting,
+            releases: appUpdate.releases,
+            isChecking: appUpdate.isChecking,
+            isUpdating: appUpdate.isUpdating,
+            lastCheckedAt: appUpdate.lastCheckedAt,
+            checkError: appUpdate.checkError,
+            onCheckForUpdates: appUpdate.checkForUpdates,
+            onApplyUpdate: appUpdate.applyUpdate,
+          }}
           onClose={() => setShowSettingsModal(false)}
         />
       )}
@@ -3095,6 +3182,23 @@ export default function App() {
             setActiveTab(tabId as Tab);
             setShowUserGuideModal(false);
           }}
+        />
+      )}
+
+      {showAppUpdateModal && (
+        <AppUpdateModal
+          installedVersion={appUpdate.installedVersion}
+          latestVersion={appUpdate.latestVersion}
+          hasUpdate={appUpdate.hasUpdate}
+          swWaiting={appUpdate.swWaiting}
+          releases={appUpdate.releases}
+          isChecking={appUpdate.isChecking}
+          isUpdating={appUpdate.isUpdating}
+          lastCheckedAt={appUpdate.lastCheckedAt}
+          checkError={appUpdate.checkError}
+          onCheckForUpdates={appUpdate.checkForUpdates}
+          onApplyUpdate={appUpdate.applyUpdate}
+          onClose={() => setShowAppUpdateModal(false)}
         />
       )}
 
