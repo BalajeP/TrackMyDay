@@ -133,7 +133,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       'Request & Accept Consent Gate: Searching under Find lets you send a Chat Request — nobody can message you until you tap Accept.',
       'Encrypted Images & GIFs: Share compressed photos or animated GIFs/reactions end-to-end encrypted inside X25519 + HMAC-SHA256.',
       'Disappearing Timer (1 Day / 2 Days / 1 Week): Pick how long messages stay per chat with live countdown chips on every bubble.',
-      'Database Month-End Auto-Vanish Reminder: A persistent reminder banner tracks days left in the month — all messages permanently vanish at every month end.',
+      'Clean Header, (i) Info Tooltip & Chat Settings Menu: Displays your own avatar/name, keeps recipient emails hidden, places E2EE + Month-End vanish policy inside the (i) Info tooltip, and groups Vanish Mode, Block & Delete inside the Settings gear menu.',
     ],
     steps: [
       {
@@ -145,12 +145,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         desc: 'Use the Image button to attach/caption photos, tap GIF to send animated reaction stickers, upload a .gif, or paste a GIF link — all encrypted before upload.',
       },
       {
-        title: '3. Choose Vanish Timer (1d / 2d / 1w / Month End)',
-        desc: 'Pick Vanish: Month End, 1 Day, 2 Days, or 1 Week in the chat header. Regardless of timer, the database automatically clears all chat messages at every month end.',
+        title: '3. Manage Vanish Mode, Block & Delete via Settings',
+        desc: 'Tap the Settings gear icon in any chat to set Vanish Mode (Month End, 1 Day, 2 Days, or 1 Week), Block/Unblock, or Delete Chat. The database clears all chat messages at every month end.',
       },
     ],
     proTips: [
-      'Both accounts get a persistent reminder banner at the top of Chat showing how many days remain until automatic Month-End message cleanup.',
+      'Hover or tap the (i) Info icon in the Chat header anytime to view E2EE details, copy your TMD Chat ID, and check days remaining until Month-End cleanup.',
     ],
   },
   {
@@ -465,15 +465,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: RefreshCw,
     color: 'from-emerald-700 to-indigo-700',
     highlights: [
-      'System / App Update Center: Open User Menu -> App Update (or Settings -> App Update) to check for new versions, inspect release notes of what changed, and update in one tap.',
+      'System / App Update Center: Open User Menu -> App Update (or Settings -> App Update) to preview upcoming updates before tapping Update Now or Check for Updates.',
+      'Pre-Update & Upcoming Updates Preview: See what features, improvements, and fixes are inside an incoming update or planned next before installing.',
       'Internet Connectivity & Sync Guardrails: Shows clear red offline / connectivity-lost banners during sign-in or app use, plus a Retry Sync button once internet returns.',
       'Automatic Auto-Save Across Pages: Expenses, Meals, Activities, Tracking, Workout, Plans, Quick Notes & Links all auto-save without manual Save buttons.',
       'Installable PWA App: Add Track My Day to your Android, iPhone, Windows, or Mac home screen for fullscreen viewing and notifications.',
     ],
     steps: [
       {
-        title: '1. Check & Install App Updates',
-        desc: 'Tap your top-right Avatar -> App Update (notice the green dot badge when an update is ready), read the release notes for what was improved, and tap Update Now.',
+        title: '1. Preview Upcoming Updates & Install',
+        desc: 'Tap your top-right Avatar -> App Update (notice the green dot badge when an update is ready), review the incoming & Upcoming Updates preview, and tap Update Now.',
       },
       {
         title: '2. Handle Offline or Weak Internet',

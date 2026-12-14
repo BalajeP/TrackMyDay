@@ -1,5 +1,31 @@
 # Track My Day — Release Document
 
+## Version 11.1.0 (2026-12-14)
+**Release Title:** Upcoming Update Previews, Chat Profile Sync, Privacy Header & Semi-Circle Labels
+
+### New Features & Enhancements
+- **Pre-Update Highlights & Upcoming Updates Preview** (`src/app/components/AppUpdateModal.tsx`, `src/app/hooks/useAppUpdate.ts`, `src/app/release-notes.json`, `src/app/version.ts`)
+  - Shows an inline **What's in Upcoming vX.Y.Z** summary right above **Update Now** & **Check for Updates** whenever an update is ready so you can review every change before installing.
+  - Added a dedicated **Upcoming Updates Preview** section displaying upcoming features and improvements (`upcoming` in `src/app/release-notes.json`) even before an update is released.
+- **Chat Header User Profile, Info Tooltip & Clean Thread View** (`src/app/components/ChatBoxModal.tsx`, `src/app/App.tsx`)
+  - Displays your own profile avatar (`photo` / `emoji` / `letter`), display name, and TMD Chat ID in the Chat modal header.
+  - Replaced the persistent header vanish warning bar with a compact hover/tap **`(i)` Info Tooltip** containing Request & Accept E2EE details, Copy ID, and the Month-End + `1d / 2d / 1w` vanish policy.
+  - Hides recipient email IDs under active conversation names (`Online now` / `End-to-End Encrypted`).
+  - Consolidated **Vanish Mode (`Month End`, `1 Day`, `2 Days`, `1 Week`)**, **Block / Unblock User**, and **Delete Chat** inside a Chat **Settings** gear menu.
+- **Chat Profile Photo Sync Fix** (`src/app/App.tsx`)
+  - Fixed `activeChatAvatar` to read `activeUserProfile.photo` so uploaded profile photos appear in your Chat header and sync to `tmd_chat_profiles`.
+- **Always-Visible Semi-Circle Launcher Labels** (`src/app/App.tsx`)
+  - Shows every component name badge underneath its icon in `FloatingSemiCircleMenu` across mobile and desktop screens.
+
+---
+
+## Upcoming Updates Roadmap (v11.2.0 — Planned)
+- **Auto Debit / Credit SMS Expense Prompt** (`feature`): Detect supported bank transaction SMS alerts and route debited/credited amounts into an Expense card in one tap.
+- **Enhanced Chat Unread & Expiry Clarity** (`improvement`): Quick jump to unread encrypted messages with clearer delivery, active vanish countdown, and typing status cues.
+- **Monthly Expense & Quick View Insights** (`improvement`): Refined category breakdown summaries and faster filtering between Daily Expenses, Trips, and Home Quick View.
+
+---
+
 ## Version 11.0.0 (2026-12-11)
 **Release Title:** E2EE Cross-Account Chat, Media & Vanish Timers, Signup OTP, Quick Hub & App Update Center
 
@@ -64,6 +90,6 @@ Run all migrations in `supabase/migrations/` in numeric order when setting up a 
 8. `008_chat_media_and_vanish.sql` *(1d/2d/1w Vanish Timers & Month-End Database Purge)*
 
 ## Shipping Future App Updates
-1. Update `"currentVersion"` and prepend a new release entry to `src/app/release-notes.json`.
-2. Sync `"version"` in `package.json` and document changes in `RELEASE_NOTES.md`.
-3. Build/deploy (`npm run build`) — Vite automatically emits `dist/version.json`, and existing users receive the **Update Available** badge + changelog in **App Update**.
+1. Update `"currentVersion"`, prepend a new release entry to `"releases"`, and update `"upcoming"` in `src/app/release-notes.json`.
+2. Sync `"version"` in `package.json` and document all shipped & upcoming items in `RELEASE_NOTES.md`.
+3. Build/deploy (`npm run build`) — Vite automatically emits `dist/version.json`, and users see incoming updates + upcoming roadmap previews right above **Update Now** in **App Update**.

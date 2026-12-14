@@ -3231,6 +3231,7 @@ export default function App() {
             hasUpdate: appUpdate.hasUpdate,
             swWaiting: appUpdate.swWaiting,
             releases: appUpdate.releases,
+            upcoming: appUpdate.upcoming,
             isChecking: appUpdate.isChecking,
             isUpdating: appUpdate.isUpdating,
             lastCheckedAt: appUpdate.lastCheckedAt,
@@ -3259,6 +3260,7 @@ export default function App() {
           hasUpdate={appUpdate.hasUpdate}
           swWaiting={appUpdate.swWaiting}
           releases={appUpdate.releases}
+          upcoming={appUpdate.upcoming}
           isChecking={appUpdate.isChecking}
           isUpdating={appUpdate.isUpdating}
           lastCheckedAt={appUpdate.lastCheckedAt}

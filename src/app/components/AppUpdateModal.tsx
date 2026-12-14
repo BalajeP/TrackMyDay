@@ -12,8 +12,9 @@ import {
   ChevronUp,
   Clock,
   ShieldCheck,
+  Rocket,
 } from 'lucide-react';
-import { ReleaseChangeType, ReleaseEntry } from '../version';
+import { ReleaseChangeType, ReleaseEntry, UpcomingRelease } from '../version';
 
 export interface AppUpdateStateProps {
   installedVersion: string;
@@ -21,6 +22,7 @@ export interface AppUpdateStateProps {
   hasUpdate: boolean;
   swWaiting?: boolean;
   releases: ReleaseEntry[];
+  upcoming?: UpcomingRelease[];
   isChecking: boolean;
   isUpdating: boolean;
   lastCheckedAt: string | null;
@@ -57,7 +59,9 @@ export function AppUpdatePanel({
   installedVersion,
   latestVersion,
   hasUpdate,
+  swWaiting,
   releases,
+  upcoming = [],
   isChecking,
   isUpdating,
   lastCheckedAt,
@@ -71,17 +75,22 @@ export function AppUpdatePanel({
     setExpandedOlderVersions((prev) => ({ ...prev, [version]: !prev[version] }));
   };
 
+  const incomingRelease = hasUpdate
+    ? releases.find((r) => r.version === latestVersion && r.version !== installedVersion) ||
+      (swWaiting ? releases[0] : undefined)
+    : undefined;
+
   return (
     <div className="space-y-5">
-      {/* Live Status & Update Action Card */}
+      {/* Live Status & Pre-Update Preview + Action Card */}
       <div
-        className={`p-4 sm:p-5 rounded-2xl border shadow-xs transition-all ${
+        className={`p-4 sm:p-5 rounded-2xl border shadow-xs transition-all space-y-4 ${
           hasUpdate
             ? 'bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-700 text-white border-indigo-500 shadow-lg shadow-indigo-500/20'
             : 'bg-gray-50/90 dark:bg-gray-900/70 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100'
         }`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div
               className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
@@ -119,8 +128,8 @@ export function AppUpdatePanel({
                 }`}
               >
                 {hasUpdate
-                  ? `A newer version (v${latestVersion}) with new improvements and features is ready to install.`
-                  : 'You are running the latest version of Track My Day. Check anytime for newly shipped improvements.'}
+                  ? `Review what is included in v${latestVersion} below before tapping Update Now.`
+                  : 'You are running the latest released version. Preview upcoming updates below or check anytime.'}
               </p>
 
               {lastCheckedAt && (
@@ -175,9 +184,64 @@ export function AppUpdatePanel({
           </div>
         </div>
 
+        {/* Inline Pre-Update Preview before user clicks Update Now */}
+        {hasUpdate && incomingRelease && (
+          <div className="rounded-xl bg-white/12 border border-white/25 p-3 sm:p-3.5 space-y-2 backdrop-blur-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>What&apos;s in Upcoming v{incomingRelease.version}</span>
+              </span>
+              <span className="text-[10px] font-semibold text-white/80">
+                {incomingRelease.changes.length}{' '}
+                {incomingRelease.changes.length === 1 ? 'update' : 'updates'}
+              </span>
+            </div>
+            <p className="text-xs font-bold text-white">{incomingRelease.title}</p>
+            <ul className="space-y-1.5">
+              {incomingRelease.changes.map((item, idx) => {
+                const badge = CHANGE_BADGE_MAP[item.type] || CHANGE_BADGE_MAP.improvement;
+                return (
+                  <li
+                    key={idx}
+                    className="text-[11px] text-white/90 flex items-start gap-2 leading-snug"
+                  >
+                    <span className="px-1.5 py-0.5 rounded bg-white/20 text-white text-[9px] font-bold uppercase shrink-0 mt-0.5">
+                      {badge.label}
+                    </span>
+                    <span>
+                      <strong className="text-white">{item.title}:</strong> {item.description}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {/* Quick Upcoming Summary Preview when already on latest */}
+        {!hasUpdate && upcoming.length > 0 && (
+          <div className="rounded-xl bg-violet-50/90 dark:bg-violet-950/35 border border-violet-200/80 dark:border-violet-800/60 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Rocket className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-violet-900 dark:text-violet-200 truncate">
+                  Next Upcoming{upcoming[0].version ? ` (v${upcoming[0].version})` : ''}: {upcoming[0].title}
+                </p>
+                <p className="text-[10px] text-violet-700/80 dark:text-violet-300/80">
+                  Preview {upcoming[0].changes.length} planned feature{upcoming[0].changes.length === 1 ? '' : 's'} &amp; improvements below before updating
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-600 text-white shrink-0">
+              {upcoming[0].targetWindow || 'Upcoming'}
+            </span>
+          </div>
+        )}
+
         {checkError && (
           <div
-            className={`mt-3 p-2.5 rounded-xl text-xs flex items-center gap-2 ${
+            className={`p-2.5 rounded-xl text-xs flex items-center gap-2 ${
               hasUpdate
                 ? 'bg-black/20 text-white border border-white/20'
                 : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
@@ -188,6 +252,77 @@ export function AppUpdatePanel({
           </div>
         )}
       </div>
+
+      {/* Upcoming Updates Roadmap (Visible before updates release or before installing) */}
+      {upcoming.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
+              <Rocket className="w-3.5 h-3.5" />
+              <span>Upcoming Updates Preview</span>
+            </h4>
+            <span className="text-[11px] text-gray-400 dark:text-gray-500 font-medium">
+              Coming Next
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {upcoming.map((plan, pIdx) => (
+              <div
+                key={plan.version || plan.title || pIdx}
+                className="rounded-2xl border border-violet-200 dark:border-violet-800/70 bg-violet-50/40 dark:bg-violet-950/20 overflow-hidden"
+              >
+                <div className="px-4 py-3.5 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {plan.version && (
+                      <span className="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-violet-600 text-white">
+                        v{plan.version}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      {plan.targetWindow || 'Upcoming'}
+                    </span>
+                  </div>
+                  <h5 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                    {plan.title}
+                  </h5>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                    {plan.summary}
+                  </p>
+                </div>
+
+                <div className="px-4 pb-4 pt-2 border-t border-violet-100 dark:border-violet-800/50 space-y-2">
+                  {plan.changes.map((change, cIdx) => {
+                    const badge = CHANGE_BADGE_MAP[change.type] || CHANGE_BADGE_MAP.improvement;
+                    const BadgeIcon = badge.icon;
+                    return (
+                      <div
+                        key={cIdx}
+                        className="p-3 rounded-xl bg-white/90 dark:bg-gray-900/70 border border-violet-100 dark:border-violet-800/60 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-2.5"
+                      >
+                        <span
+                          className={`inline-flex self-start items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 sm:mt-0.5 ${badge.className}`}
+                        >
+                          <BadgeIcon className="w-3 h-3" />
+                          <span>{badge.label}</span>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                            {change.title}
+                          </p>
+                          <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">
+                            {change.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Release Notes / What's Done in This Update */}
       <div className="space-y-3">

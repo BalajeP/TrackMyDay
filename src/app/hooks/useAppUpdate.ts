@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { APP_VERSION, APP_RELEASES, ReleaseEntry, ReleaseManifest } from '../version';
+import {
+  APP_VERSION,
+  APP_RELEASES,
+  APP_UPCOMING_RELEASES,
+  ReleaseEntry,
+  ReleaseManifest,
+  UpcomingRelease,
+} from '../version';
 
 function compareVersions(remote: string, current: string): number {
   const parse = (v: string) =>
@@ -205,6 +212,10 @@ export function useAppUpdate() {
     remoteManifest?.releases && remoteManifest.releases.length > 0
       ? remoteManifest.releases
       : APP_RELEASES;
+  const upcoming: UpcomingRelease[] =
+    remoteManifest?.upcoming && remoteManifest.upcoming.length > 0
+      ? remoteManifest.upcoming
+      : APP_UPCOMING_RELEASES;
 
   return {
     installedVersion: APP_VERSION,
@@ -213,6 +224,7 @@ export function useAppUpdate() {
     hasNewerManifestVersion,
     swWaiting,
     releases,
+    upcoming,
     isChecking,
     isUpdating,
     lastCheckedAt,
