@@ -1824,10 +1824,10 @@ function FloatingSemiCircleMenu({
   const ringGap = vw < 420 ? 50 : 56;
   const maxOuterSafeR = Math.max(
     185,
-    Math.min(vw - cx - 34, vh - cy - 64, vw < 420 ? 228 : 260)
+    Math.min(vw - cx - 44, vh - cy - 72, vw < 420 ? 228 : 260)
   );
   const startAngle = -20;
-  const minCosForLeftMargin = Math.max(-0.35, Math.min(0.1, (32 - cx) / maxOuterSafeR));
+  const minCosForLeftMargin = Math.max(-0.35, Math.min(0.14, (42 - cx) / maxOuterSafeR));
   const maxAllowedEndAngle = (Math.acos(minCosForLeftMargin) * 180) / Math.PI;
   const endAngle = Math.max(startAngle + 45, Math.min(96, Math.floor(maxAllowedEndAngle)));
 
@@ -1860,8 +1860,8 @@ function FloatingSemiCircleMenu({
     const spokeLength = idx % 2 === 0 ? outerR : innerR;
     const rawX = cx + spokeLength * Math.cos(rad);
     const rawY = cy + spokeLength * Math.sin(rad);
-    const x = Math.min(vw - 28, Math.max(28, rawX));
-    const y = Math.min(vh - 28, Math.max(28, rawY));
+    const x = Math.min(vw - 44, Math.max(42, rawX));
+    const y = Math.min(vh - 46, Math.max(32, rawY));
     return { tab, x, y, angleDeg };
   });
 
@@ -2064,14 +2064,14 @@ function FloatingSemiCircleMenu({
           >
             <Icon className="w-5 h-5 stroke-[2.2] group-hover:scale-110 transition-transform" />
 
-            {/* Floating label pill */}
+            {/* Always-visible centered label pill underneath every component icon */}
             <span
-              className={`absolute left-full ml-2 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shadow-md pointer-events-none transition-all duration-150 backdrop-blur-xs ${
+              className={`absolute top-full mt-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold leading-tight whitespace-nowrap shadow-md pointer-events-none transition-all duration-150 backdrop-blur-xs border ${
                 isSwapSelected
-                  ? 'bg-amber-500 text-white opacity-100'
+                  ? 'bg-amber-500 text-white border-amber-400'
                   : isActive && !reorderMode
-                  ? 'bg-indigo-600 text-white opacity-100'
-                  : 'bg-gray-900/90 dark:bg-gray-800 text-white opacity-0 group-hover:opacity-100'
+                  ? 'bg-indigo-600 text-white border-indigo-500'
+                  : 'bg-white/95 dark:bg-gray-900/95 text-gray-800 dark:text-gray-100 border-gray-200/80 dark:border-gray-700/80 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-500'
               }`}
             >
               {it.tab.label}
@@ -2393,7 +2393,7 @@ export default function App() {
       avatarType: activeUserProfile.avatarType,
       avatarValue:
         activeUserProfile.avatarType === 'photo'
-          ? activeUserProfile.photoUrl || ''
+          ? activeUserProfile.photo || ''
           : activeUserProfile.avatarType === 'emoji'
           ? activeUserProfile.emoji || ''
           : activeUserProfile.letter || activeUserProfile.name.charAt(0).toUpperCase(),
@@ -3275,6 +3275,8 @@ export default function App() {
           myUserId={chat.myUserId}
           myChatCode={chat.myChatCode}
           myDisplayName={activeUserProfile.name}
+          myAvatarType={activeChatAvatar.avatarType}
+          myAvatarValue={activeChatAvatar.avatarValue}
           needsDatabaseSetup={chat.needsDatabaseSetup}
           needsUpgradeMigration={chat.needsUpgradeMigration}
           isActiveThreadE2EE={chat.isActiveThreadE2EE}

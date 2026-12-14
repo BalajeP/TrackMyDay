@@ -26,6 +26,7 @@ import {
   Film,
   Timer,
   AlertTriangle,
+  Settings,
 } from 'lucide-react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import {
@@ -51,6 +52,8 @@ interface ChatBoxModalProps {
   myUserId: string;
   myChatCode: string;
   myDisplayName: string;
+  myAvatarType?: 'photo' | 'emoji' | 'letter';
+  myAvatarValue?: string;
   needsDatabaseSetup: boolean;
   needsUpgradeMigration: boolean;
   isActiveThreadE2EE: boolean;
@@ -181,6 +184,8 @@ export default function ChatBoxModal({
   myUserId,
   myChatCode,
   myDisplayName,
+  myAvatarType = 'letter',
+  myAvatarValue,
   needsDatabaseSetup,
   needsUpgradeMigration,
   isActiveThreadE2EE,
@@ -216,6 +221,7 @@ export default function ChatBoxModal({
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedUpgradeSql, setCopiedUpgradeSql] = useState(false);
   const [confirmDeleteConv, setConfirmDeleteConv] = useState(false);
+  const [showThreadSettings, setShowThreadSettings] = useState(false);
 
   // Media & GIF & Lightbox state
   const [showGifPicker, setShowGifPicker] = useState(false);
@@ -231,6 +237,8 @@ export default function ChatBoxModal({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const gifFileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const infoPopoverRef = useRef<HTMLDivElement>(null);
+  const threadSettingsRef = useRef<HTMLDivElement>(null);
 
   const monthEndInfo = getMonthEndCountdownInfo();
   const activeEnriched = conversations.find((c) => c.conversation.id === activeConversationId) || null;
@@ -260,10 +268,50 @@ export default function ChatBoxModal({
 
   useEffect(() => {
     setConfirmDeleteConv(false);
+    setShowThreadSettings(false);
     setShowGifPicker(false);
     setPendingMedia(null);
     setMediaPrepError(null);
   }, [activeConversationId]);
+
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (showInfoHelp && infoPopoverRef.current && !infoPopoverRef.current.contains(target)) {
+        setShowInfoHelp(false);
+      }
+      if (showThreadSettings && threadSettingsRef.current && !threadSettingsRef.current.contains(target)) {
+        setShowThreadSettings(false);
+        setConfirmDeleteConv(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowInfoHelp(false);
+        setShowThreadSettings(false);
+        setConfirmDeleteConv(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showInfoHelp, showThreadSettings]);
+
+  const myHeaderProfile: ChatProfile = {
+    user_id: myUserId,
+    chat_code: myChatCode,
+    username: myDisplayName,
+    email: null,
+    display_name: myDisplayName || 'User',
+    avatar_type: myAvatarType,
+    avatar_value: myAvatarValue || (myDisplayName || 'U').charAt(0).toUpperCase(),
+    role: 'user',
+    public_key: null,
+    last_seen_at: new Date().toISOString(),
+  };
 
   const handleCopyMyId = async () => {
     const ok = await copyTextSafe(myChatCode);
@@ -378,13 +426,11 @@ export default function ChatBoxModal({
         {/* Top Modal Header */}
         <div className="px-4 sm:px-5 py-3 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              <MessageSquareText className="w-4.5 h-4.5" />
-            </div>
+            <ChatAvatar profile={myHeaderProfile} isOnline={navigator.onLine} size="sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h2 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 truncate">
-                  TMD User Chat
+                  {myDisplayName}
                 </h2>
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[9px] font-bold shrink-0">
                   <Lock className="w-2.5 h-2.5" />
@@ -392,25 +438,63 @@ export default function ChatBoxModal({
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                Encrypted messages, images &amp; GIFs · Auto-vanish at month end
+                TMD Chat · <span className="font-mono font-semibold">{myChatCode}</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowInfoHelp((v) => !v)}
-              className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                showInfoHelp
-                  ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
-                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-              title="Chat Box Info & E2EE Details"
-              aria-label="Chat Box Info"
-            >
-              <Info className="w-4.5 h-4.5" />
-            </button>
+            <div ref={infoPopoverRef} className="relative group/info">
+              <button
+                type="button"
+                onClick={() => setShowInfoHelp((v) => !v)}
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                  showInfoHelp
+                    ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+                aria-label="Chat Box Info"
+                aria-expanded={showInfoHelp}
+              >
+                <Info className="w-4.5 h-4.5" />
+              </button>
+
+              {/* Simplified Hover & Click Info Tooltip */}
+              <div
+                role="tooltip"
+                className={`${
+                  showInfoHelp ? 'block' : 'hidden group-hover/info:block'
+                } absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-xl p-3.5 text-left z-50 space-y-2.5 animate-in fade-in duration-150`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>E2EE &amp; Auto-Vanish</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyMyId}
+                    className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedId ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedId ? 'Copied' : myChatCode}</span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
+                  Find users &amp; send a <strong>Chat Request</strong>. Once accepted, messages, images &amp; GIFs are end-to-end encrypted (X25519).
+                </p>
+
+                <div className="px-2.5 py-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5 leading-snug">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    All messages automatically vanish at <strong>Month End</strong> ({monthEndInfo.endDateLabel} ·{' '}
+                    {monthEndInfo.daysRemaining === 0 ? 'today!' : `${monthEndInfo.daysRemaining}d left`}) or earlier via{' '}
+                    <strong>1d / 2d / 1w</strong> vanish settings.
+                  </span>
+                </div>
+              </div>
+            </div>
             <button
               type="button"
               onClick={onRefresh}
@@ -431,40 +515,6 @@ export default function ChatBoxModal({
             </button>
           </div>
         </div>
-
-        {/* Always-Visible Month-End Database Vanish Reminder */}
-        <div className="px-3.5 sm:px-5 py-1.5 bg-amber-50/90 dark:bg-amber-950/40 border-b border-amber-200/80 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-amber-900 dark:text-amber-200 shrink-0">
-          <span className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>
-              Reminder: Based on database policy, all chat messages automatically vanish every month end ({monthEndInfo.endDateLabel} ·{' '}
-              {monthEndInfo.daysRemaining === 0 ? 'today!' : `${monthEndInfo.daysRemaining}d left`}) or earlier via 1d / 2d / 1w timer.
-            </span>
-          </span>
-        </div>
-
-        {/* Chat Info Banner (toggled by Info button) */}
-        {showInfoHelp && (
-          <div className="px-4 sm:px-5 py-3 bg-indigo-50/80 dark:bg-indigo-950/50 border-b border-indigo-100 dark:border-indigo-900/70 text-xs text-indigo-900 dark:text-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 animate-in fade-in duration-150">
-            <div className="space-y-0.5">
-              <p className="font-bold flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Request &amp; Accept, E2EE &amp; Auto-Vanish</span>
-              </p>
-              <p className="text-[11px] text-indigo-800/90 dark:text-indigo-300/90 leading-relaxed">
-                Signed in as <strong>{myDisplayName}</strong> ({myChatCode}). Search users under <strong>Find</strong> to send a Chat Request. Once accepted, text, images, and GIFs are encrypted locally (X25519 + HMAC-SHA256) and auto-deleted per timer (<strong>1d / 2d / 1w</strong>) and strictly at every <strong>Month End</strong>.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyMyId}
-              className="px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
-            >
-              {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedId ? 'Copied ID' : `Copy ${myChatCode}`}</span>
-            </button>
-          </div>
-        )}
 
         {/* Upgrade 007 + 008 Migration Banner */}
         {!needsDatabaseSetup && needsUpgradeMigration && (
@@ -958,83 +1008,125 @@ export default function ChatBoxModal({
                               : 'Chat request declined'
                             : isRecentlyOnline(activeEnriched.peer, onlineUserIds)
                             ? 'Online now'
-                            : activeEnriched.peer.email || 'Connected TMD User'}
+                            : 'End-to-End Encrypted'}
                         </p>
                       </div>
                     </div>
 
-                    {/* Thread Actions + Vanish Timer Dropdown */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {convStatus === 'accepted' && (
-                        <div
-                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
-                          title="Auto-vanish timer for messages you send (Month End enforced by database)"
-                        >
-                          <Timer className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                          <select
-                            value={activeVanishMode}
-                            onChange={(e) =>
-                              onSetVanishMode(activeEnriched.conversation.id, e.target.value as VanishMode)
-                            }
-                            aria-label="Message vanish timer"
-                            className="bg-transparent text-[11px] font-bold focus:outline-none cursor-pointer pr-1"
-                          >
-                            {VANISH_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.id}
-                                value={opt.id}
-                                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                              >
-                                Vanish: {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
+                    {/* Chat Settings Menu (Vanish Mode, Block, Delete Chat) */}
+                    <div ref={threadSettingsRef} className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowThreadSettings((v) => !v);
+                          setConfirmDeleteConv(false);
+                        }}
+                        className={`p-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1 ${
+                          showThreadSettings
+                            ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                            : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                        }`}
+                        title="Chat Settings"
+                        aria-label="Chat Settings"
+                        aria-expanded={showThreadSettings}
+                      >
+                        <Settings className="w-4 h-4" />
+                      </button>
 
-                      {(!activeEnriched.conversation.blocked_by || isBlockedByMe) && (
-                        <button
-                          type="button"
-                          onClick={() => onToggleBlock(activeEnriched.conversation.id, isBlockedByMe)}
-                          className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                            isBlockedByMe
-                              ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                              : 'text-gray-500 dark:text-gray-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                          }`}
-                          title={isBlockedByMe ? 'Unblock user' : 'Block user'}
-                        >
-                          {isBlockedByMe ? <ShieldCheck className="w-4 h-4" /> : <ShieldBan className="w-4 h-4" />}
-                        </button>
-                      )}
+                      {showThreadSettings && (
+                        <div className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-xl z-40 p-2 space-y-1.5 animate-in fade-in duration-150">
+                          {convStatus === 'accepted' && (
+                            <div className="px-2 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                                <span className="flex items-center gap-1.5">
+                                  <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                  <span>Vanish Mode</span>
+                                </span>
+                                <span className="text-[9px] font-medium opacity-80">Month End max</span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1">
+                                {VANISH_OPTIONS.map((opt) => {
+                                  const isSelected = activeVanishMode === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        onSetVanishMode(activeEnriched.conversation.id, opt.id as VanishMode)
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                                        isSelected
+                                          ? 'bg-amber-500 text-white shadow-xs'
+                                          : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-amber-100/70 dark:hover:bg-gray-700'
+                                      }`}
+                                    >
+                                      <span>{opt.label}</span>
+                                      {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
-                      {!confirmDeleteConv ? (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteConv(true)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                          title="Delete conversation"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-1 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-2 py-1">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await onDeleteConversation(activeEnriched.conversation.id);
-                              setConfirmDeleteConv(false);
-                            }}
-                            className="text-[10px] font-bold text-red-600 dark:text-red-300 cursor-pointer"
-                          >
-                            Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteConv(false)}
-                            className="text-[10px] text-gray-500 dark:text-gray-400 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
+                          {(!activeEnriched.conversation.blocked_by || isBlockedByMe) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onToggleBlock(activeEnriched.conversation.id, isBlockedByMe);
+                                setShowThreadSettings(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                                isBlockedByMe
+                                  ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                  : 'text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                              }`}
+                            >
+                              {isBlockedByMe ? (
+                                <ShieldCheck className="w-4 h-4 shrink-0" />
+                              ) : (
+                                <ShieldBan className="w-4 h-4 shrink-0" />
+                              )}
+                              <span>{isBlockedByMe ? 'Unblock User' : 'Block User'}</span>
+                            </button>
+                          )}
+
+                          {!confirmDeleteConv ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteConv(true)}
+                              className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4 shrink-0" />
+                              <span>Delete Chat</span>
+                            </button>
+                          ) : (
+                            <div className="px-2.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 space-y-1.5">
+                              <p className="text-[11px] font-semibold text-red-700 dark:text-red-300">
+                                Delete this chat?
+                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await onDeleteConversation(activeEnriched.conversation.id);
+                                    setConfirmDeleteConv(false);
+                                    setShowThreadSettings(false);
+                                  }}
+                                  className="flex-1 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteConv(false)}
+                                  className="flex-1 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-semibold text-gray-600 dark:text-gray-300 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
