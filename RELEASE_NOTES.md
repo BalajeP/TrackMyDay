@@ -1,5 +1,31 @@
 # Track My Day — Release Document
 
+## Version 11.2.0 (2026-12-18)
+**Release Title:** Expenses Top PDF Switcher, Saved History Manager & Offline Lock Screen
+
+### New Features & Enhancements
+- **Saved History List with Live Edit & Delete in Expenses** (`src/app/components/Expenditure.tsx`)
+  - Replaced the `PDF` button inside **Category Expenses Breakdown** with a **History** button showing the count of filtered saved items.
+  - Displays saved items matching active filters (Debit/Credit mode, Today / This Week / This Month / This Year / Custom Month & Year, selected category chips, plus instant search) with category, item detail, date, saved time, and amount.
+  - Editing or deleting any row inside **Saved History** directly updates that item inside its category card, recalculates totals & donut breakdown, and auto-saves.
+- **Top PDF Export Button for Daily Expenses** (`src/app/components/Expenditure.tsx`)
+  - Moved the Daily/Credit **PDF** button to the top bar beside **Daily Expenses / Trip Expenses**, while **Trip Expenses** continues using each trip card's dedicated PDF export.
+- **Offline Fade-Out Lock Overlay & Back-Online Bottom Reload Popup** (`src/app/App.tsx`, `src/app/utils/networkStatus.ts`)
+  - When internet connectivity is lost, all underlying pages fade out and navigation is safely locked beneath a centered **Offline — Connection Lost** overlay with a **Check Connection & Retry** fallback button.
+  - Once connectivity returns, a bottom **Online — Connection Restored** popup appears and automatically reloads the page back to a clean live view.
+- **Mobile Back-Button Stack in Chat & Direct Open Link** (`src/app/App.tsx`, `src/app/components/Links.tsx`)
+  - Mobile Back (`popstate`) inside an active chat thread cleanly exits the thread -> Chat list -> Home/page before exiting the app.
+  - Removed the `View In-App` viewer from **Quick → Links**, keeping a clean full-width **Open Link** action button.
+
+---
+
+## Upcoming Updates Roadmap (v11.3.0 — Planned)
+- **Auto Debit / Credit SMS Expense Prompt** (`feature`): Detect supported bank transaction SMS alerts and route debited/credited amounts into an Expense card in one tap.
+- **Enhanced Chat Unread & Expiry Clarity** (`improvement`): Quick jump to unread encrypted messages with clearer delivery, active vanish countdown, and typing status cues.
+- **Monthly Expense & Quick View Insights** (`improvement`): Refined category breakdown summaries and faster filtering between Daily Expenses, Trips, and Home Quick View.
+
+---
+
 ## Version 11.1.0 (2026-12-14)
 **Release Title:** Upcoming Update Previews, Chat Profile Sync, Privacy Header & Semi-Circle Labels
 
@@ -16,13 +42,6 @@
   - Fixed `activeChatAvatar` to read `activeUserProfile.photo` so uploaded profile photos appear in your Chat header and sync to `tmd_chat_profiles`.
 - **Always-Visible Semi-Circle Launcher Labels** (`src/app/App.tsx`)
   - Shows every component name badge underneath its icon in `FloatingSemiCircleMenu` across mobile and desktop screens.
-
----
-
-## Upcoming Updates Roadmap (v11.2.0 — Planned)
-- **Auto Debit / Credit SMS Expense Prompt** (`feature`): Detect supported bank transaction SMS alerts and route debited/credited amounts into an Expense card in one tap.
-- **Enhanced Chat Unread & Expiry Clarity** (`improvement`): Quick jump to unread encrypted messages with clearer delivery, active vanish countdown, and typing status cues.
-- **Monthly Expense & Quick View Insights** (`improvement`): Refined category breakdown summaries and faster filtering between Daily Expenses, Trips, and Home Quick View.
 
 ---
 

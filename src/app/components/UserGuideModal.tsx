@@ -157,21 +157,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'quick',
     shortTitle: 'Quick Hub',
     title: 'Quick Hub: Saved Links & Editable Table Notes',
-    shortDesc: 'Bookmark preferred websites with an in-app viewer and store structured 2×2 / 3×3 / custom key-value notes with one-tap copy.',
+    shortDesc: 'Bookmark preferred websites for quick opening and store structured 2×2 / 3×3 / custom key-value notes with one-tap copy.',
     badge: 'Links & Notes',
     icon: Zap,
     color: 'from-sky-600 to-indigo-600',
     tabTarget: 'quick',
     highlights: [
       'Two Subheaders in One Place: Switch smoothly between 1. Links (web bookmarks) and 2. Notes (structured key-value table cards).',
-      'In-App Website Viewer: Open saved links inside the built-in viewer (with smart YouTube embed conversion & reload) or fall back to a browser tab for blocked sites.',
+      'One-Tap Saved Links: Bookmark favorite portals with category chips, pinning, search, and direct Open Link launch.',
       'Flexible Table Notes (2×2, 3×3 or Custom): Create key-value grids with Title, optional Description, secret/password masking (Eye toggle), Pinning & Search.',
       'Simplified Card View & Working Copy: Keeps sensitive values tidy until you tap View, with reliable one-tap Copy buttons and "✓ Copied" confirmation on both HTTPS & LAN HTTP.',
     ],
     steps: [
       {
-        title: '1. Save & View Quick Links',
-        desc: 'Under Quick -> Links, tap + Add Link, enter Title, URL, Category, and optional note. Tap Open In-App to view supported sites directly without leaving Track My Day.',
+        title: '1. Save & Open Quick Links',
+        desc: 'Under Quick -> Links, tap + Add Link, enter Title, URL, Category, and optional note. Tap Open Link anytime to launch the site directly.',
       },
       {
         title: '2. Create Structured Table Notes',
@@ -212,8 +212,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         desc: 'Record Debit cards for spending and Credit cards for income. Filter by Today, Week, Month, Year, or Custom Month/Year while watching In Hand update live.',
       },
       {
-        title: '3. Switch to Trip Expenses & Export PDF',
-        desc: 'Toggle to Trip Expenses for group settlements, or tap Export PDF on Daily cards for a clean summary + detailed breakdown download.',
+        title: '3. Saved History, Trip Expenses & Top PDF Export',
+        desc: 'Tap History inside Category Breakdown to search, edit, or delete filtered saved items (category, date, time, amount), use the top-right PDF button for Daily Expenses, or export each Trip card individually.',
       },
     ],
     proTips: [
@@ -467,7 +467,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     highlights: [
       'System / App Update Center: Open User Menu -> App Update (or Settings -> App Update) to preview upcoming updates before tapping Update Now or Check for Updates.',
       'Pre-Update & Upcoming Updates Preview: See what features, improvements, and fixes are inside an incoming update or planned next before installing.',
-      'Internet Connectivity & Sync Guardrails: Shows clear red offline / connectivity-lost banners during sign-in or app use, plus a Retry Sync button once internet returns.',
+      'Offline Fade Lock & Back-Online Reload: When internet drops, pages fade out and lock beneath a centered Offline screen with Check Connection fallback; once online, a bottom Back-Online popup reloads the page automatically.',
       'Automatic Auto-Save Across Pages: Expenses, Meals, Activities, Tracking, Workout, Plans, Quick Notes & Links all auto-save without manual Save buttons.',
       'Installable PWA App: Add Track My Day to your Android, iPhone, Windows, or Mac home screen for fullscreen viewing and notifications.',
     ],
@@ -478,7 +478,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: '2. Handle Offline or Weak Internet',
-        desc: 'If Wi-Fi or mobile data drops, a red alert banner lets you know cloud sync is paused; reconnect and tap Retry Sync or refresh.',
+        desc: 'If Wi-Fi or mobile data drops, pages fade out and lock safely behind an Offline screen. Turn connectivity back on (or tap Check Connection) to see the bottom Online popup and auto-reload.',
       },
       {
         title: '3. Install on Phone or Desktop',

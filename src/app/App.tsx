@@ -82,7 +82,12 @@ import {
   getSavedAccentColor,
   normalizeHex,
 } from './utils/accentTheme';
-import { useNetworkStatus, triggerManualSyncRetry } from './utils/networkStatus';
+import {
+  useNetworkStatus,
+  triggerManualSyncRetry,
+  isDeviceOnline,
+  notifySyncNetworkOk,
+} from './utils/networkStatus';
 import { supabase } from '../lib/supabaseClient';
 import { APP_VERSION, APP_RELEASE_NAME } from './version';
 
@@ -2175,6 +2180,44 @@ export default function App() {
 
   // Live Network Connectivity & Sync Status
   const { online, syncError, isDisconnected, justRestored } = useNetworkStatus();
+  const [checkingConnection, setCheckingConnection] = useState(false);
+  const [offlineRetryHint, setOfflineRetryHint] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isDisconnected) {
+      setOfflineRetryHint(null);
+      setCheckingConnection(false);
+      return;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isDisconnected]);
+
+  useEffect(() => {
+    if (!isDisconnected && justRestored) {
+      const reloadTimer = setTimeout(() => {
+        window.location.reload();
+      }, 1400);
+      return () => clearTimeout(reloadTimer);
+    }
+  }, [isDisconnected, justRestored]);
+
+  const handleCheckConnection = useCallback(() => {
+    setCheckingConnection(true);
+    setOfflineRetryHint(null);
+    triggerManualSyncRetry();
+    setTimeout(() => {
+      setCheckingConnection(false);
+      if (isDeviceOnline()) {
+        notifySyncNetworkOk();
+      } else {
+        setOfflineRetryHint('Still offline — please turn on Wi-Fi or mobile data to resume.');
+      }
+    }, 450);
+  }, []);
 
   // Base / Accent Color State (default #4f46e5 Indigo Violet)
   const [accentColor, setAccentColor] = useState<string>(() => {
@@ -2479,6 +2522,78 @@ export default function App() {
     commitTabChange(t);
   };
 
+  // Mobile hardware / gesture Back button stack:
+  // Thread -> Chat List -> Home/Page -> Exit App
+  const navStackRef = useRef<Array<'subtab' | 'chat_list' | 'chat_thread'>>([]);
+  const ignoreNextPopCountRef = useRef<number>(0);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (ignoreNextPopCountRef.current > 0) {
+        ignoreNextPopCountRef.current -= 1;
+        return;
+      }
+      const popped = navStackRef.current.pop();
+      if (!popped) return;
+
+      if (popped === 'chat_thread') {
+        chat.setActiveConversationId(null);
+      } else if (popped === 'chat_list') {
+        chat.setActiveConversationId(null);
+        setShowChatModal(false);
+      } else if (popped === 'subtab') {
+        commitTabChange('home');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [chat.setActiveConversationId]);
+
+  useEffect(() => {
+    if (!accessToken) {
+      if (navStackRef.current.length > 0) {
+        const dropCount = navStackRef.current.length;
+        navStackRef.current = [];
+        ignoreNextPopCountRef.current += 1;
+        window.history.go(-dropCount);
+      }
+      return;
+    }
+
+    const desired: Array<'subtab' | 'chat_list' | 'chat_thread'> = [];
+    if (activeTab !== 'home') desired.push('subtab');
+    if (showChatModal) desired.push('chat_list');
+    if (showChatModal && chat.activeConversationId) desired.push('chat_thread');
+
+    const current = navStackRef.current;
+    // Find common prefix length
+    let commonLen = 0;
+    while (
+      commonLen < current.length &&
+      commonLen < desired.length &&
+      current[commonLen] === desired[commonLen]
+    ) {
+      commonLen += 1;
+    }
+
+    const toPop = current.length - commonLen;
+    if (toPop > 0) {
+      navStackRef.current = current.slice(0, commonLen);
+      ignoreNextPopCountRef.current += 1;
+      window.history.go(-toPop);
+    }
+
+    for (let i = commonLen; i < desired.length; i += 1) {
+      const layer = desired[i];
+      navStackRef.current.push(layer);
+      window.history.pushState(
+        { ...(window.history.state || {}), tmdLayer: layer },
+        ''
+      );
+    }
+  }, [accessToken, activeTab, showChatModal, chat.activeConversationId]);
+
   const addTrackingReminder = (reminder: Omit<TrackingReminder, 'id' | 'completed'>) => {
     setTrackingReminders((prev) => [...prev, { ...reminder, id: Date.now().toString(), completed: false }]);
     setTimeout(saveTracking, 0);
@@ -2715,27 +2830,121 @@ export default function App() {
     );
   }
 
+  const connectivityOverlays = (
+    <>
+      {isDisconnected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Internet connectivity lost"
+          className="fixed inset-0 z-[10050] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div className="max-w-sm w-full rounded-3xl bg-white dark:bg-gray-900 border border-red-200/90 dark:border-red-900/70 shadow-2xl p-6 text-center space-y-4">
+            <div className="relative w-16 h-16 mx-auto flex items-center justify-center">
+              <span className="absolute inset-0 rounded-full bg-red-500/20 animate-ping" />
+              <div className="relative w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/80 border border-red-200 dark:border-red-800 flex items-center justify-center text-red-600 dark:text-red-400 shadow-sm">
+                <WifiOff className="w-8 h-8" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <h2 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-gray-100">
+                {!online ? 'Offline — Connection Lost' : 'Internet Connectivity Lost'}
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                Turn on Wi-Fi or mobile data. Pages are paused and navigation is locked until connectivity returns so your data stays protected.
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span>Waiting for internet connection...</span>
+            </div>
+
+            {offlineRetryHint && (
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                {offlineRetryHint}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleCheckConnection}
+              disabled={checkingConnection}
+              className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-70 text-white text-xs sm:text-sm font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${checkingConnection ? 'animate-spin' : ''}`} />
+              <span>{checkingConnection ? 'Checking Connection...' : 'Check Connection & Retry'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isDisconnected && justRestored && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[10060] w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white border border-emerald-400/50 shadow-2xl px-4 py-3 flex items-center justify-between gap-3 animate-in slide-in-from-bottom-4 fade-in duration-200"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <Wifi className="w-4 h-4 text-white animate-pulse" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold leading-tight">
+                Online — Connection Restored
+              </p>
+              <p className="text-[11px] text-emerald-100 truncate">
+                Reloading page to normal view...
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-2.5 py-1.5 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold shrink-0 cursor-pointer shadow-xs"
+          >
+            Reload
+          </button>
+        </div>
+      )}
+    </>
+  );
+
   if (!accessToken) {
     return (
       <PWAWrapper>
-        <AuthPage
-          onLogin={login}
-          onSignup={signup}
-          onSendSignupOtp={sendSignupOtp}
-          onVerifySignupOtp={verifySignupOtpAndCreateAccount}
-          onSendResetOtp={sendPasswordResetOtp}
-          onVerifyResetOtp={verifyPasswordResetOtp}
-          onResetPassword={resetPasswordWithToken}
-          error={authError}
-          clearError={clearError}
-        />
+        <div
+          className={`transition-all duration-300 ${
+            isDisconnected ? 'opacity-20 blur-[2px] pointer-events-none select-none' : ''
+          }`}
+          aria-hidden={isDisconnected}
+        >
+          <AuthPage
+            onLogin={login}
+            onSignup={signup}
+            onSendSignupOtp={sendSignupOtp}
+            onVerifySignupOtp={verifySignupOtpAndCreateAccount}
+            onSendResetOtp={sendPasswordResetOtp}
+            onVerifyResetOtp={verifyPasswordResetOtp}
+            onResetPassword={resetPasswordWithToken}
+            error={authError}
+            clearError={clearError}
+          />
+        </div>
+        {connectivityOverlays}
       </PWAWrapper>
     );
   }
 
   return (
     <PWAWrapper>
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors">
+      <div
+        className={`min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-all duration-300 ${
+          isDisconnected ? 'opacity-20 blur-[2px] pointer-events-none select-none' : ''
+        }`}
+        aria-hidden={isDisconnected}
+      >
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -3103,50 +3312,6 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
-        {/* Internet Connectivity Lost / Sync Error Banner */}
-        {isDisconnected && (
-          <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-800 rounded-2xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-xs text-red-800 dark:text-red-200 shadow-sm animate-in fade-in duration-150">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-red-100 dark:bg-red-900 flex items-center justify-center text-red-600 dark:text-red-300 flex-shrink-0">
-                <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="font-bold text-xs sm:text-sm block">
-                  {!online ? 'No Internet Connection' : 'Connectivity Issue Detected'}
-                </span>
-                <span className="text-[11px] sm:text-xs text-red-700 dark:text-red-300 block">
-                  {!online
-                    ? 'Turn on Wi-Fi or mobile data. Changes cannot sync to the cloud while offline.'
-                    : 'Unable to reach server to save your latest changes. Check your internet connection.'}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={triggerManualSyncRetry}
-              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold rounded-xl shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Retry Sync</span>
-            </button>
-          </div>
-        )}
-
-        {/* Connection Restored Confirmation Banner */}
-        {!isDisconnected && justRestored && (
-          <div className="mb-4 sm:mb-6 p-3 sm:p-3.5 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200 shadow-sm animate-in fade-in duration-150">
-            <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300 flex-shrink-0">
-              <Wifi className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <span className="font-bold text-xs sm:text-sm block">Back Online</span>
-              <span className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-300 block">
-                Internet connection restored. Syncing pending changes to the cloud.
-              </span>
-            </div>
-          </div>
-        )}
-
         {/* Read Only Banner */}
         {isReadOnly && (
           <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-2xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-xs text-amber-800 dark:text-amber-300 shadow-sm">
@@ -3273,7 +3438,10 @@ export default function App() {
 
       {showChatModal && userProfile && (
         <ChatBoxModal
-          onClose={() => setShowChatModal(false)}
+          onClose={() => {
+            chat.setActiveConversationId(null);
+            setShowChatModal(false);
+          }}
           myUserId={chat.myUserId}
           myChatCode={chat.myChatCode}
           myDisplayName={activeUserProfile.name}
@@ -3335,6 +3503,7 @@ export default function App() {
         />
       )}
       </div>
+      {connectivityOverlays}
     </PWAWrapper>
   );
 }

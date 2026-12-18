@@ -1,9 +1,9 @@
 {
-  "currentVersion": "11.1.0",
+  "currentVersion": "11.2.0",
   "releaseName": "TrackMyDay",
   "upcoming": [
     {
-      "version": "11.2.0",
+      "version": "11.3.0",
       "targetWindow": "Next Update",
       "title": "Smart Bank SMS Expense Assistant & Chat Experience Polish",
       "summary": "Upcoming improvements in development so you know what is arriving next before updating:",
@@ -27,6 +27,34 @@
     }
   ],
   "releases": [
+    {
+      "version": "11.2.0",
+      "releasedAt": "2026-12-18",
+      "title": "Expenses Top PDF Switcher, Saved History Manager & Offline Lock Screen",
+      "summary": "Moves Daily Expenses PDF export to the top bar, adds an interactive filtered Saved History list with live Edit/Delete in place of the chart PDF button, and locks navigation behind a full-screen offline overlay with a bottom Back-Online auto-reload popup.",
+      "changes": [
+        {
+          "type": "feature",
+          "title": "Saved History List with Live Edit & Delete in Expenses",
+          "description": "Replaced the Breakdown card PDF button with History. View all saved items filtered by active period, category chips, Debit/Credit mode, and search (showing category, item, date, time, and amount), and edit or delete entries directly to update their category cards."
+        },
+        {
+          "type": "improvement",
+          "title": "Top PDF Export for Daily Expenses & Per-Trip Export",
+          "description": "Moved the Daily/Credit PDF button to the top right beside the Daily Expenses / Trip Expenses switcher, while Trip Expenses keeps its separate per-trip PDF export."
+        },
+        {
+          "type": "improvement",
+          "title": "Offline Page Fade-Out Lock & Back-Online Reload Popup",
+          "description": "When internet connectivity drops, pages fade and navigation is safely locked beneath a centered Offline / Connectivity Lost overlay with Check Connection fallback; once connectivity returns, a bottom Back-Online popup appears and reloads the page cleanly."
+        },
+        {
+          "type": "improvement",
+          "title": "Mobile Back-Button Flow in Chat & Streamlined Saved Links",
+          "description": "Pressing the mobile Back button inside a conversation now steps back to the Chat list, then closes Chat to Home before exiting the app; removed View In-App from Quick Links in favor of a single Open Link button."
+        }
+      ]
+    },
     {
       "version": "11.1.0",
       "releasedAt": "2026-12-14",

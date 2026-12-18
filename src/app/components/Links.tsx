@@ -9,9 +9,6 @@ import {
   Pin,
   X,
   Globe,
-  RotateCw,
-  PanelTop,
-  Info,
   FolderOpen,
 } from 'lucide-react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
@@ -66,28 +63,6 @@ function getFaviconUrl(url: string): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
 }
 
-/**
- * Converts common share URLs (like YouTube watch links) into embed-friendly URLs
- * when opened in the in-app viewer.
- */
-function getEmbeddableUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
-      const v = u.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}`;
-    }
-    if (host === 'youtu.be') {
-      const id = u.pathname.replace(/^\//, '');
-      if (id) return `https://www.youtube.com/embed/${id}`;
-    }
-    return url;
-  } catch {
-    return url;
-  }
-}
-
 export default function Links({ activePerson, accessToken, isReadOnly = false }: Props) {
   const [links, setLinks] = useSupabasePersistedState<SavedLink[]>('saved_links', [], [], accessToken);
 
@@ -103,11 +78,6 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
   const [noteInput, setNoteInput] = useState('');
   const [pinnedInput, setPinnedInput] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  // In-app viewer modal state
-  const [previewLink, setPreviewLink] = useState<SavedLink | null>(null);
-  const [iframeLoading, setIframeLoading] = useState(true);
-  const [iframeReloadKey, setIframeReloadKey] = useState(0);
 
   // Delete confirm state
   const [confirmDeleteLink, setConfirmDeleteLink] = useState<SavedLink | null>(null);
@@ -222,12 +192,6 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
     );
   };
 
-  const openInAppViewer = (link: SavedLink) => {
-    setPreviewLink(link);
-    setIframeLoading(true);
-    setIframeReloadKey((k) => k + 1);
-  };
-
   return (
     <div className="space-y-5">
       {/* Header Card */}
@@ -242,7 +206,7 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
                 Saved Links
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Save your favorite websites and view them inside the app or open in a new tab
+                Save your favorite websites and open them quickly in a new tab
               </p>
             </div>
           </div>
@@ -414,25 +378,17 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
                   </div>
                 </div>
 
-                {/* Bottom Action Buttons */}
-                <div className="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-700">
-                  <button
-                    type="button"
-                    onClick={() => openInAppViewer(link)}
-                    className="flex-1 py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
-                  >
-                    <PanelTop className="w-3.5 h-3.5" />
-                    <span>View In-App</span>
-                  </button>
+                {/* Bottom Action Button */}
+                <div className="pt-2 border-t border-gray-100 dark:border-gray-700">
                   <a
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Open in new browser tab"
-                    className="py-2 px-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                    className="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>New Tab</span>
+                    <span>Open Link</span>
                   </a>
                 </div>
               </div>
@@ -564,104 +520,6 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
         </div>
       )}
 
-      {/* In-App Website Viewer Modal */}
-      {previewLink && (
-        <div
-          onClick={() => setPreviewLink(null)}
-          className="fixed inset-0 z-[9999] bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 cursor-pointer"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="cursor-default bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-6xl h-[88vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-          >
-            {/* Viewer Header */}
-            <div className="px-3.5 sm:px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={getFaviconUrl(previewLink.url)}
-                  alt=""
-                  className="w-4 h-4 shrink-0"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
-                    {previewLink.title}
-                  </p>
-                  <p className="text-[10px] sm:text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                    {previewLink.url}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIframeLoading(true);
-                    setIframeReloadKey((k) => k + 1);
-                  }}
-                  title="Reload page"
-                  className="p-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer"
-                >
-                  <RotateCw className={`w-3.5 h-3.5 ${iframeLoading ? 'animate-spin' : ''}`} />
-                </button>
-                <a
-                  href={previewLink.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Open in New Tab</span>
-                  <span className="sm:hidden">Open</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewLink(null)}
-                  title="Close viewer"
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Browser Security Note Bar */}
-            <div className="px-3.5 py-1.5 bg-indigo-50/80 dark:bg-indigo-950/50 border-b border-indigo-100 dark:border-indigo-900 text-[11px] text-indigo-800 dark:text-indigo-200 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Info className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                <span className="truncate">
-                  Some sites (e.g., Google, banks, social apps) block in-app embedding. If blank or refused, use <strong>Open in New Tab</strong>.
-                </span>
-              </div>
-            </div>
-
-            {/* Iframe Container */}
-            <div className="relative flex-1 bg-white dark:bg-gray-950">
-              {iframeLoading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-gray-900/80 pointer-events-none z-10">
-                  <RotateCw className="w-6 h-6 text-indigo-600 animate-spin" />
-                  <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                    Loading website preview...
-                  </p>
-                </div>
-              )}
-              <iframe
-                key={`${previewLink.id}-${iframeReloadKey}`}
-                src={getEmbeddableUrl(previewLink.url)}
-                title={previewLink.title}
-                onLoad={() => setIframeLoading(false)}
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="w-full h-full border-0"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Confirm Delete Link */}
       {confirmDeleteLink && (
         <ConfirmDialog
@@ -671,7 +529,6 @@ export default function Links({ activePerson, accessToken, isReadOnly = false }:
           cancelText="Cancel"
           onConfirm={() => {
             setLinks((prev) => prev.filter((item) => item.id !== confirmDeleteLink.id));
-            if (previewLink?.id === confirmDeleteLink.id) setPreviewLink(null);
             setConfirmDeleteLink(null);
           }}
           onCancel={() => setConfirmDeleteLink(null)}
