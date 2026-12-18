@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useSupabasePersistedState } from '../hooks/useSupabasePersistedState';
-import { Plus, Trash2, ChevronDown, ChevronRight, Edit2, Check, X, Bell, ChevronLeft, Save, Users, User, GripVertical } from 'lucide-react';
+import { Plus, Trash2, ChevronDown, ChevronRight, Edit2, Check, X, Bell, ChevronLeft, Save, Users, User, GripVertical, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay } from 'date-fns';
 import type { TrackingReminder } from '../App';
 import ConfirmDialog from './ConfirmDialog';
@@ -26,6 +26,7 @@ interface TrackingCategory {
   entries: TrackingEntry[];
   expanded: boolean;
   person: Person;
+  status?: 'progress' | 'completed';
 }
 
 interface Props {
@@ -281,6 +282,7 @@ const DEFAULT_TRACKING_CATEGORIES: TrackingCategory[] = [
     entries: [],
     expanded: false,
     person: 'partner1',
+    status: 'progress',
   },
 ];
 
@@ -347,10 +349,24 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
       entries: [],
       expanded: false,
       person: activePerson === 'both' ? 'both' : activePerson,
+      status: 'progress',
     };
     setCategories([...categories, newCategory]);
     setExpandedCategories((prev) => ({ ...prev, [newCategory.id]: true }));
     setNewCategoryName('');
+  };
+
+  const toggleCategoryStatus = (categoryId: string) => {
+    setCategories(
+      categories.map((c) => {
+        if (c.id !== categoryId) return c;
+        const nextStatus: 'progress' | 'completed' = c.status === 'completed' ? 'progress' : 'completed';
+        if (nextStatus === 'completed') {
+          setExpandedCategories((prev) => ({ ...prev, [categoryId]: false }));
+        }
+        return { ...c, status: nextStatus };
+      })
+    );
   };
 
   const setCategoryPerson = (categoryId: string, person: Person) => {
@@ -498,9 +514,364 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
 
       return {
         ...cat,
+        status: cat.status === 'completed' ? 'completed' : ('progress' as const),
         entries,
       };
     });
+
+  const progressCategories = filteredCategories.filter((cat) => cat.status !== 'completed');
+  const completedCategories = filteredCategories.filter((cat) => cat.status === 'completed');
+
+  const renderCategoryCard = (category: TrackingCategory) => {
+    const isCompleted = category.status === 'completed';
+    return (
+      <div
+        key={category.id}
+        draggable={canDragId === category.id}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          setDraggedCategoryId(category.id);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+        }}
+        onDrop={() => {
+          if (draggedCategoryId && draggedCategoryId !== category.id) {
+            const draggedIdx = categories.findIndex((c) => c.id === draggedCategoryId);
+            const targetIdx = categories.findIndex((c) => c.id === category.id);
+            if (draggedIdx !== -1 && targetIdx !== -1) {
+              const newCats = [...categories];
+              const [removed] = newCats.splice(draggedIdx, 1);
+              newCats.splice(targetIdx, 0, removed);
+              setCategories(newCats);
+            }
+          }
+          setDraggedCategoryId(null);
+          setCanDragId(null);
+        }}
+        onDragEnd={() => {
+          setDraggedCategoryId(null);
+          setCanDragId(null);
+        }}
+        className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm border overflow-hidden transition-all duration-200 ${
+          draggedCategoryId === category.id
+            ? 'opacity-40 border-dashed border-indigo-400'
+            : isCompleted
+            ? 'border-emerald-200/80 dark:border-emerald-800/70'
+            : 'border-gray-200 dark:border-gray-700'
+        }`}
+      >
+        {/* Category header */}
+        <div
+          onClick={() => toggleExpanded(category.id)}
+          className={`flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 sm:py-4 border-b gap-2.5 sm:gap-3 group/header cursor-pointer select-none ${
+            isCompleted
+              ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-800/60'
+              : 'bg-gray-50 dark:bg-gray-900/80 border-gray-200 dark:border-gray-700'
+          }`}
+        >
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                setCanDragId(category.id);
+              }}
+              onMouseUp={(e) => {
+                e.stopPropagation();
+                setCanDragId(null);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+              title="Drag to reorder"
+            >
+              <GripVertical className="w-4 h-4" />
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleExpanded(category.id);
+              }}
+              className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-gray-500 dark:text-gray-400 transition-colors flex-shrink-0 cursor-pointer"
+            >
+              {isCategoryExpanded(category.id) ? (
+                <ChevronDown className="w-5 h-5" />
+              ) : (
+                <ChevronRight className="w-5 h-5" />
+              )}
+            </button>
+
+            {editingTitleId === category.id ? (
+              <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 min-w-0 flex-1">
+                <input
+                  type="text"
+                  value={titleEditValue}
+                  onChange={(e) => setTitleEditValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') saveCategoryTitle(category.id);
+                    if (e.key === 'Escape') setEditingTitleId(null);
+                  }}
+                  className="px-2.5 py-1 border border-indigo-400 rounded-lg text-xs sm:text-sm font-semibold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white dark:bg-gray-900 w-full max-w-[200px]"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => saveCategoryTitle(category.id)}
+                  className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded-lg cursor-pointer"
+                  title="Save title"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTitleId(null)}
+                  className="p-1 text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg cursor-pointer"
+                  title="Cancel"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 min-w-0 group/title flex-wrap sm:flex-nowrap">
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startEditingTitle(category.id, category.name);
+                  }}
+                  className={`font-semibold text-sm sm:text-base transition-colors cursor-pointer truncate ${
+                    isCompleted
+                      ? 'text-emerald-900 dark:text-emerald-200 hover:text-emerald-700 dark:hover:text-emerald-300'
+                      : 'text-gray-900 dark:text-gray-100 hover:text-indigo-600 dark:hover:text-indigo-400'
+                  }`}
+                  title="Click to edit title"
+                >
+                  {category.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startEditingTitle(category.id, category.name);
+                  }}
+                  className="opacity-100 sm:opacity-0 sm:group-hover/title:opacity-100 p-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-opacity cursor-pointer flex-shrink-0"
+                  title="Edit Category Title"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-normal ml-0.5 sm:ml-1 flex-shrink-0">
+                  ({category.entries.length} {category.entries.length === 1 ? 'entry' : 'entries'})
+                </span>
+              </div>
+            )}
+          </div>
+          <div onClick={(e) => e.stopPropagation()} className="flex items-center flex-wrap gap-1.5 sm:gap-2 self-end sm:self-auto">
+            {isCategoryExpanded(category.id) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => addEntry(category.id)}
+                  className="px-2.5 sm:px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-1 sm:gap-1.5 text-xs font-medium cursor-pointer shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Entry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addColumn(category.id)}
+                  className="px-2.5 sm:px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors flex items-center gap-1 sm:gap-1.5 text-xs font-medium cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Column
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => toggleCategoryStatus(category.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border ${
+                isCompleted
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+              }`}
+              title={isCompleted ? 'Move back to Progress' : 'Mark tracking as Completed'}
+            >
+              {isCompleted ? (
+                <>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Progress</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Complete</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete({ type: 'category', categoryId: category.id, categoryName: category.name })}
+              className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+              title="Delete category"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Expanded content */}
+        {isCategoryExpanded(category.id) && (
+          <div className="p-3 sm:p-5">
+            {category.entries.length === 0 ? (
+              <div className="text-center py-8 text-gray-400 dark:text-gray-500">
+                <p className="text-sm">No entries yet. Click "Add Entry" to start tracking.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto touch-scroll">
+                <table className="w-full min-w-[340px]">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                      {category.columns.map((col) => (
+                        <th key={col.id} className="px-3 py-2 text-left">
+                          {editingColumn?.categoryId === category.id && editingColumn?.columnId === col.id ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={columnEditValue}
+                                onChange={(e) => setColumnEditValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') saveColumnName();
+                                  if (e.key === 'Escape') cancelEditingColumn();
+                                }}
+                                className="px-2 py-1 border border-indigo-400 dark:border-indigo-500 rounded text-xs font-medium w-24 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                autoFocus
+                              />
+                              <button onClick={saveColumnName} className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded">
+                                <Check className="w-3 h-3" />
+                              </button>
+                              <button onClick={cancelEditingColumn} className="p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 group">
+                              <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{col.name}</span>
+                              <button
+                                onClick={() => startEditingColumn(category.id, col.id, col.name)}
+                                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-opacity cursor-pointer"
+                                title="Rename column"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </button>
+                              {category.columns.length > 2 && (
+                                <button
+                                  onClick={() => setConfirmDelete({
+                                    type: 'column',
+                                    categoryId: category.id,
+                                    categoryName: category.name,
+                                    columnId: col.id,
+                                    columnName: col.name,
+                                  })}
+                                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 text-red-400 hover:text-red-600 dark:hover:text-red-400 transition-opacity cursor-pointer"
+                                  title="Delete column"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </th>
+                      ))}
+                      {/* Actions column header */}
+                      <th className="px-3 py-2 w-20 text-xs font-medium text-gray-500 dark:text-gray-400 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {category.entries.map((entry, entryIdx) => {
+                      const isEditing = editingEntries.has(entry.id);
+                      const isNew = entryIdx === 0 && isEditing;
+                      const canEdit = entry.person === activePerson;
+
+                      return (
+                        <tr
+                          key={entry.id}
+                          className={`border-b border-gray-100 dark:border-gray-700/60 last:border-0 transition-colors ${
+                            isEditing
+                              ? 'bg-indigo-50/60 dark:bg-indigo-950/60'
+                              : isNew
+                              ? 'bg-indigo-50 dark:bg-indigo-950/40'
+                              : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                          }`}
+                        >
+                          {/* Data cells */}
+                          {category.columns.map((col) => (
+                            <td key={col.id} className="px-3 py-2.5">
+                              {isEditing && canEdit ? (
+                                <input
+                                  type={col.type}
+                                  value={entry.data[col.id] || ''}
+                                  onChange={(e) => updateEntryData(category.id, entry.id, col.id, e.target.value)}
+                                  className="w-full min-w-[100px] px-2 py-1.5 border border-indigo-300 dark:border-indigo-600 rounded-lg text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                />
+                              ) : (
+                                <span className="text-sm text-gray-800 dark:text-gray-200 block px-1 py-1">
+                                  {entry.data[col.id]
+                                    ? col.type === 'date' && entry.data[col.id]
+                                      ? format(new Date(entry.data[col.id]), 'dd MMM yyyy')
+                                      : entry.data[col.id]
+                                    : <span className="text-gray-300 dark:text-gray-600 italic">—</span>}
+                                </span>
+                              )}
+                            </td>
+                          ))}
+
+                          {/* Actions */}
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center justify-center gap-1">
+                              {isEditing && canEdit ? (
+                                <button
+                                  onClick={() => saveEntry(entry.id)}
+                                  title="Save entry"
+                                  className="p-1.5 text-white bg-green-500 dark:bg-green-600 hover:bg-green-600 dark:hover:bg-green-500 rounded-lg transition-colors"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                              ) : canEdit ? (
+                                <button
+                                  onClick={() => startEditEntry(entry.id)}
+                                  title="Edit entry"
+                                  className="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              ) : null}
+                              {canEdit && (
+                                <button
+                                  onClick={() => setConfirmDelete({
+                                    type: 'entry',
+                                    categoryId: category.id,
+                                    categoryName: category.name,
+                                    entryId: entry.id,
+                                  })}
+                                  title="Delete entry"
+                                  className="p-1.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -526,330 +897,54 @@ export default function Tracking({ activePerson, partner1Name, partner2Name, onA
         </div>
       </div>
 
-      {/* Categories list */}
-      <div className="space-y-4">
-        {filteredCategories.map((category) => (
-          <div
-            key={category.id}
-            draggable={canDragId === category.id}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = 'move';
-              setDraggedCategoryId(category.id);
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-            }}
-            onDrop={() => {
-              if (draggedCategoryId && draggedCategoryId !== category.id) {
-                const draggedIdx = categories.findIndex((c) => c.id === draggedCategoryId);
-                const targetIdx = categories.findIndex((c) => c.id === category.id);
-                if (draggedIdx !== -1 && targetIdx !== -1) {
-                  const newCats = [...categories];
-                  const [removed] = newCats.splice(draggedIdx, 1);
-                  newCats.splice(targetIdx, 0, removed);
-                  setCategories(newCats);
-                }
-              }
-              setDraggedCategoryId(null);
-              setCanDragId(null);
-            }}
-            onDragEnd={() => {
-              setDraggedCategoryId(null);
-              setCanDragId(null);
-            }}
-            className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-200 ${
-              draggedCategoryId === category.id ? 'opacity-40 border-dashed border-indigo-400' : ''
-            }`}
-          >
-            {/* Category header */}
-            <div
-              onClick={() => toggleExpanded(category.id)}
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 sm:px-5 py-3 sm:py-4 bg-gray-50 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-700 gap-2.5 sm:gap-3 group/header cursor-pointer select-none"
-            >
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <div
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                    setCanDragId(category.id);
-                  }}
-                  onMouseUp={(e) => {
-                    e.stopPropagation();
-                    setCanDragId(null);
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="opacity-100 sm:opacity-0 sm:group-hover/header:opacity-100 transition-opacity cursor-grab flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                  title="Drag to reorder"
-                >
-                  <GripVertical className="w-4 h-4" />
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleExpanded(category.id);
-                  }}
-                  className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-gray-500 dark:text-gray-400 transition-colors flex-shrink-0 cursor-pointer"
-                >
-                  {isCategoryExpanded(category.id) ? (
-                    <ChevronDown className="w-5 h-5" />
-                  ) : (
-                    <ChevronRight className="w-5 h-5" />
-                  )}
-                </button>
+      {/* 1. In Progress Tracking Section (Top) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Progress</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+              {progressCategories.length}
+            </span>
+          </h3>
+        </div>
 
-                {editingTitleId === category.id ? (
-                  <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 min-w-0 flex-1">
-                    <input
-                      type="text"
-                      value={titleEditValue}
-                      onChange={(e) => setTitleEditValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') saveCategoryTitle(category.id);
-                        if (e.key === 'Escape') setEditingTitleId(null);
-                      }}
-                      className="px-2.5 py-1 border border-indigo-400 rounded-lg text-xs sm:text-sm font-semibold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white dark:bg-gray-900 w-full max-w-[200px]"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={() => saveCategoryTitle(category.id)}
-                      className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded-lg cursor-pointer"
-                      title="Save title"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingTitleId(null)}
-                      className="p-1 text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg cursor-pointer"
-                      title="Cancel"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5 min-w-0 group/title flex-wrap sm:flex-nowrap">
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEditingTitle(category.id, category.name);
-                      }}
-                      className="text-gray-900 dark:text-gray-100 font-semibold text-sm sm:text-base hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer truncate"
-                      title="Click to edit title"
-                    >
-                      {category.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEditingTitle(category.id, category.name);
-                      }}
-                      className="opacity-100 sm:opacity-0 sm:group-hover/title:opacity-100 p-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-opacity cursor-pointer flex-shrink-0"
-                      title="Edit Category Title"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-normal ml-0.5 sm:ml-1 flex-shrink-0">
-                      ({category.entries.length} {category.entries.length === 1 ? 'entry' : 'entries'})
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 sm:gap-2 self-end sm:self-auto">
-                {isCategoryExpanded(category.id) && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => addEntry(category.id)}
-                      className="px-2.5 sm:px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-1 sm:gap-1.5 text-xs font-medium cursor-pointer shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Add Entry
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addColumn(category.id)}
-                      className="px-2.5 sm:px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors flex items-center gap-1 sm:gap-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Add Column
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete({ type: 'category', categoryId: category.id, categoryName: category.name })}
-                  className="p-1.5 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
-                  title="Delete category"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+        <div className="space-y-4">
+          {progressCategories.map((category) => renderCategoryCard(category))}
+
+          {progressCategories.length === 0 && (
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8 text-center">
+              <p className="text-sm text-gray-400 dark:text-gray-500">
+                No tracking categories in progress. Add one above to get started!
+              </p>
             </div>
+          )}
+        </div>
+      </div>
 
-            {/* Expanded content */}
-            {isCategoryExpanded(category.id) && (
-              <div className="p-3 sm:p-5">
-                {category.entries.length === 0 ? (
-                  <div className="text-center py-8 text-gray-400 dark:text-gray-500">
-                    <p className="text-sm">No entries yet. Click "Add Entry" to start tracking.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto touch-scroll">
-                    <table className="w-full min-w-[340px]">
-                      <thead>
-                        <tr className="border-b border-gray-200 dark:border-gray-700">
+      {/* 2. Completed Tracking Section (Bottom) */}
+      <div className="space-y-3 pt-2 border-t border-gray-200 dark:border-gray-700/80">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Completed</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              {completedCategories.length}
+            </span>
+          </h3>
+        </div>
 
-                          {category.columns.map((col) => (
-                            <th key={col.id} className="px-3 py-2 text-left">
-                              {editingColumn?.categoryId === category.id && editingColumn?.columnId === col.id ? (
-                                <div className="flex items-center gap-1">
-                                  <input
-                                    type="text"
-                                    value={columnEditValue}
-                                    onChange={(e) => setColumnEditValue(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') saveColumnName();
-                                      if (e.key === 'Escape') cancelEditingColumn();
-                                    }}
-                                    className="px-2 py-1 border border-indigo-400 dark:border-indigo-500 rounded text-xs font-medium w-24 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                    autoFocus
-                                  />
-                                  <button onClick={saveColumnName} className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded">
-                                    <Check className="w-3 h-3" />
-                                  </button>
-                                  <button onClick={cancelEditingColumn} className="p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              ) : (
-                                  <div className="flex items-center gap-2 group">
-                                    <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{col.name}</span>
-                                    <button
-                                      onClick={() => startEditingColumn(category.id, col.id, col.name)}
-                                      className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-opacity cursor-pointer"
-                                      title="Rename column"
-                                    >
-                                      <Edit2 className="w-3 h-3" />
-                                    </button>
-                                    {category.columns.length > 2 && (
-                                      <button
-                                        onClick={() => setConfirmDelete({
-                                          type: 'column',
-                                          categoryId: category.id,
-                                          categoryName: category.name,
-                                          columnId: col.id,
-                                          columnName: col.name,
-                                        })}
-                                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 text-red-400 hover:text-red-600 dark:hover:text-red-400 transition-opacity cursor-pointer"
-                                        title="Delete column"
-                                      >
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
-                                    )}
-                                  </div>
-                              )}
-                            </th>
-                          ))}
-                          {/* Actions column header */}
-                          <th className="px-3 py-2 w-20 text-xs font-medium text-gray-500 dark:text-gray-400 text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {category.entries.map((entry, entryIdx) => {
-                          const isEditing = editingEntries.has(entry.id);
-                          const isNew = entryIdx === 0 && isEditing;
-                          const canEdit = entry.person === activePerson;
+        <div className="space-y-4">
+          {completedCategories.map((category) => renderCategoryCard(category))}
 
-                          return (
-                            <tr
-                              key={entry.id}
-                              className={`border-b border-gray-100 dark:border-gray-700/60 last:border-0 transition-colors ${
-                                isEditing
-                                  ? 'bg-indigo-50/60 dark:bg-indigo-950/60'
-                                  : isNew
-                                  ? 'bg-indigo-50 dark:bg-indigo-950/40'
-                                  : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
-                              }`}
-                            >
-
-
-                              {/* Data cells */}
-                              {category.columns.map((col) => (
-                                <td key={col.id} className="px-3 py-2.5">
-                                  {isEditing && canEdit ? (
-                                    <input
-                                      type={col.type}
-                                      value={entry.data[col.id] || ''}
-                                      onChange={(e) => updateEntryData(category.id, entry.id, col.id, e.target.value)}
-                                      className="w-full min-w-[100px] px-2 py-1.5 border border-indigo-300 dark:border-indigo-600 rounded-lg text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                    />
-                                  ) : (
-                                    <span className="text-sm text-gray-800 dark:text-gray-200 block px-1 py-1">
-                                      {entry.data[col.id]
-                                        ? col.type === 'date' && entry.data[col.id]
-                                          ? format(new Date(entry.data[col.id]), 'dd MMM yyyy')
-                                          : entry.data[col.id]
-                                        : <span className="text-gray-300 dark:text-gray-600 italic">—</span>}
-                                    </span>
-                                  )}
-                                </td>
-                              ))}
-
-                              {/* Actions */}
-                              <td className="px-3 py-2.5">
-                                <div className="flex items-center justify-center gap-1">
-                                  {isEditing && canEdit ? (
-                                    <button
-                                      onClick={() => saveEntry(entry.id)}
-                                      title="Save entry"
-                                      className="p-1.5 text-white bg-green-500 dark:bg-green-600 hover:bg-green-600 dark:hover:bg-green-500 rounded-lg transition-colors"
-                                    >
-                                      <Check className="w-3.5 h-3.5" />
-                                    </button>
-                                  ) : canEdit ? (
-                                    <button
-                                      onClick={() => startEditEntry(entry.id)}
-                                      title="Edit entry"
-                                      className="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                                    >
-                                      <Edit2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  ) : null}
-                                  {canEdit && (
-                                    <button
-                                      onClick={() => setConfirmDelete({
-                                        type: 'entry',
-                                        categoryId: category.id,
-                                        categoryName: category.name,
-                                        entryId: entry.id,
-                                      })}
-                                      title="Delete entry"
-                                      className="p-1.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-
-        {filteredCategories.length === 0 && (
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
-            <p className="text-gray-400 dark:text-gray-500">No tracking categories yet. Add one above to get started!</p>
-          </div>
-        )}
+          {completedCategories.length === 0 && (
+            <div className="bg-white/70 dark:bg-gray-800/60 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 p-6 text-center">
+              <p className="text-xs sm:text-sm text-gray-400 dark:text-gray-500">
+                No completed tracking categories yet. Tap <strong>Complete</strong> on any card above when finished.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Reminder modal */}

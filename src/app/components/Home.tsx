@@ -343,11 +343,16 @@ function buildPageSummary(
     const catRow = rowsByKey['tracking_categories'];
     const remRow = rowsByKey['tracking_reminders'];
     const newest = pickNewestTimestamp(catRow?.updated_at, remRow?.updated_at);
-    if (!newest) return { summary: '0 categories', lastSavedAt: null };
+    if (!catRow && !remRow) return { summary: '0 progress • 0 completed', lastSavedAt: null };
 
-    const cats = Array.isArray(catRow?.data_value) ? catRow.data_value.length : 0;
+    const rawCats = Array.isArray(catRow?.data_value)
+      ? (catRow.data_value as { status?: string; person?: string }[])
+      : [];
+    const visibleCats = rawCats.filter((c) => c.person === activePerson || c.person === 'both');
+    const completedCount = visibleCats.filter((c) => c.status === 'completed').length;
+    const progressCount = visibleCats.length - completedCount;
     return {
-      summary: `${cats} ${cats === 1 ? 'category' : 'categories'}`,
+      summary: `${progressCount} progress • ${completedCount} completed`,
       lastSavedAt: newest,
     };
   }

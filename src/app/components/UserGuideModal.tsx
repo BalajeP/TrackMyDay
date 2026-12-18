@@ -265,8 +265,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     screenshot: '/guide-assets/tracking_reminders.png',
     tabTarget: 'tracking',
     highlights: [
-      'Custom Categories: Group reminders under Bills, Health, Car Maintenance, Subscriptions, Cylinder, etc.',
-      'Auto-Saved History & Counts: Changes persist automatically and display total tracked items on Home Quick View.',
+      'Progress & Completed Sections: New tracking categories start under Progress (top); tap Complete on any card to move it into Completed (bottom), or move it back anytime.',
+      'Auto-Saved History & Home Counts: Changes persist automatically and Home Quick View shows live progress vs completed counts (e.g., 12 progress • 6 completed).',
       'Date & Time Scheduling: Attach target due dates/times with active vs completed history views.',
       'Device Notifications: Trigger timely browser/mobile reminders when scheduled items become due.',
     ],
@@ -280,8 +280,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         desc: 'Add an item with its due date and optional reminder time to keep upcoming tasks visible.',
       },
       {
-        title: '3. Mark Items Complete',
-        desc: 'Check off finished tasks to keep active reminders clean while preserving completed dates for history.',
+        title: '3. Move Categories Between Progress & Completed',
+        desc: 'Tap Complete on any tracking card header to move it into the Completed list below, or tap Progress on a completed card to reopen it.',
       },
     ],
     proTips: [

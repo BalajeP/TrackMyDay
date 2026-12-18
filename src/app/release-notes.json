@@ -52,6 +52,11 @@
           "type": "improvement",
           "title": "Mobile Back-Button Flow in Chat & Streamlined Saved Links",
           "description": "Pressing the mobile Back button inside a conversation now steps back to the Chat list, then closes Chat to Home before exiting the app; removed View In-App from Quick Links in favor of a single Open Link button."
+        },
+        {
+          "type": "feature",
+          "title": "Tracking Progress & Completed Categories with Home Counts",
+          "description": "Split Tracking into Progress (top) and Completed (bottom) sections. New tracking categories start in Progress and can be moved to Completed or reopened in one tap, with Home Quick View showing live progress vs completed counts."
         }
       ]
     },

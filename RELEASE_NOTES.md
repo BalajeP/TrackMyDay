@@ -16,6 +16,8 @@
 - **Mobile Back-Button Stack in Chat & Direct Open Link** (`src/app/App.tsx`, `src/app/components/Links.tsx`)
   - Mobile Back (`popstate`) inside an active chat thread cleanly exits the thread -> Chat list -> Home/page before exiting the app.
   - Removed the `View In-App` viewer from **Quick → Links**, keeping a clean full-width **Open Link** action button.
+- **Tracking Progress & Completed Sections with Home Counts** (`src/app/components/Tracking.tsx`, `src/app/components/Home.tsx`)
+  - Grouped Tracking categories into **Progress** (top) and **Completed** (bottom). Newly added categories start in **Progress**, with a one-tap **Complete** / **Progress** toggle button on each card and live `<X> progress • <Y> completed` counts on Home Quick View.
 
 ---
 
